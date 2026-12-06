@@ -1,5 +1,6 @@
 """Regression cases from the November audit, disposable fixtures only."""
 import json
+import re
 import sqlite3
 import unittest
 from contextlib import contextmanager
@@ -79,6 +80,20 @@ class IntegrityTests(unittest.TestCase):
         self.assertEqual(self.a.pulse_stats()['stories'],1)
         self.a.record('story','instagram-story','story:uncertain')
         self.assertEqual(self.a.pulse_stats()['stories'],1)  # Historical generic shares have no proven platform.
+
+class AdminInterfaceTests(unittest.TestCase):
+    def test_admin_scripts_never_use_native_browser_dialogs(self):
+        """Confirmations, alerts and prompts go through StudioDialog (admin/dialog.js)."""
+        from pathlib import Path
+        native = re.compile(r'(?<![\w.])(?:window\.)?(?:confirm|alert|prompt)\(')
+        offenders = []
+        for path in sorted((Path(__file__).resolve().parent.parent / 'admin').glob('*.js')):
+            if path.name == 'dialog.js':
+                continue
+            for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+                if native.search(line):
+                    offenders.append(f'{path.name}:{number}')
+        self.assertEqual(offenders, [])
 
 class DescriptionTests(unittest.TestCase):
     for name in ('setUp','tearDown','server','request','template','draft','editable','edit_payload','tracking_state','link','reference','doc','store','proposal','compare'):

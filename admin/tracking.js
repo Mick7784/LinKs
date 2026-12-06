@@ -171,7 +171,7 @@ async function copyTracked(row,sourceId){
    method:'POST',body:'{}',signal:controller.signal
   })}catch{}finally{clearTimeout(timeout)}
   const broken=health?.status==='broken'&&[404,410].includes(health.http_status);
-  if(broken&&!confirm('Attention, lien HS ! Vérifiez la destination.\n\nCopier quand même le lien LinKs ?')){
+  if(broken&&!await StudioDialog.confirm('Attention, lien HS ! Vérifiez la destination.\n\nCopier quand même le lien LinKs ?')){
    clipboard.cancel();say('Copie annulée.');return;
   }
   const response=await api('/api/tracked-links/'+row.id+'/token',{
@@ -183,7 +183,7 @@ async function copyTracked(row,sourceId){
   if(copied)say((warning?warning+' ':'')+'Lien permanent copié · '+(state.sources.find(s=>s.id===selected)?.name||''),!!warning);
   else{
    say((warning?warning+' ':'')+'Le navigateur a refusé la copie automatique.',true);
-   window.prompt('Copier ce lien permanent',link);
+   await StudioDialog.prompt('Copier ce lien permanent',link,{title:'Copie manuelle',confirmLabel:'Fermer'});
   }
   return link;
  }catch(error){clipboard.cancel();throw error}
@@ -198,8 +198,8 @@ get("tracked-list").addEventListener("click",async event=>{
  try{
   button.disabled=true;
   if(action==="copy")return await copyTracked(row);
-  if(action==="disable"&&!confirm("Suspendre la redirection ? Les liens publiés répondront temporairement comme indisponibles."))return;
-  if(action==="archive"&&!confirm("Archiver ce lien ? Les URLs déjà publiées continueront de rediriger et de compter les clics."))return;
+  if(action==="disable"&&!await StudioDialog.confirm("Suspendre la redirection ? Les liens publiés répondront temporairement comme indisponibles."))return;
+  if(action==="archive"&&!await StudioDialog.confirm("Archiver ce lien ? Les URLs déjà publiées continueront de rediriger et de compter les clics."))return;
   await api("/api/tracked-links/"+row.id+"/"+action,{method:"POST",body:"{}"});
   await load();say(action==="archive"?"Lien archivé. Redirections conservées.":"Lien mis à jour.");
  }catch(error){say(error.message,true)}finally{button.disabled=false}
@@ -208,8 +208,8 @@ get("tracked-form").addEventListener("submit",async event=>{
  event.preventDefault();if(savingTracked)return;const form=event.currentTarget,button=form.querySelector('[type="submit"]');savingTracked=true;button.disabled=true;
  try{
   const preview=await previewTracked();if(!preview)return;
-  if(preview.changed&&!confirm(`Remplacer la destination existante ?\n\nActuelle : ${preview.previous_url}\n\nNouvelle : ${preview.url}\n\nLes URL courtes déjà publiées utiliseront cette nouvelle destination.`))return;
-  if(preview.duplicate_confirmation_required&&!confirm(`Créer exceptionnellement un doublon de destination ?\n\nDéjà utilisée par : ${preview.duplicates.map(row=>row.name).join(", ")}\n\n${preview.url}\n\nVous pouvez réutiliser leurs liens courts et sources. Continuer malgré ce doublon ?`))return;
+  if(preview.changed&&!await StudioDialog.confirm(`Remplacer la destination existante ?\n\nActuelle : ${preview.previous_url}\n\nNouvelle : ${preview.url}\n\nLes URL courtes déjà publiées utiliseront cette nouvelle destination.`))return;
+  if(preview.duplicate_confirmation_required&&!await StudioDialog.confirm(`Créer exceptionnellement un doublon de destination ?\n\nDéjà utilisée par : ${preview.duplicates.map(row=>row.name).join(", ")}\n\n${preview.url}\n\nVous pouvez réutiliser leurs liens courts et sources. Continuer malgré ce doublon ?`))return;
   const fields={...Object.fromEntries(new FormData(form)),apply_partner:reapplyPartner,expected_url:preview.url,previous_url:preview.previous_url,confirm_destination:preview.changed,allow_duplicate:preview.duplicate_confirmation_required,duplicate_ids:preview.duplicates.map(row=>row.id).sort()};
   const creating=!state.editing;const saved=await api(state.editing?"/api/tracked-links/"+state.editing:"/api/tracked-links",{method:state.editing?"PUT":"POST",body:JSON.stringify(fields)});await load();await loadPartners();close("tracked-dialog");say("Lien suivi enregistré.");if(creating&&saved?.id){if(!get("tracked-links").classList.contains("active"))activate("tracked-links");showSaved(saved.id)}
  }catch(error){say(error.message,true);previewTracked()}finally{savingTracked=false;button.disabled=!linkPreview}
@@ -294,7 +294,7 @@ get("tracked-source-list").addEventListener("click",async event=>{
  const action=button.dataset.sourceAction;
  if(action==="remove"){
   const text=row.clicks?"Cette source possède "+row.clicks+" clic(s). Elle sera archivée, ses liens resteront actifs.":"Une source déjà utilisée pour un partage sera archivée, même sans clic. Seule une source jamais publiée peut être supprimée.";
-  if(!confirm(text+" Continuer ?"))return;
+  if(!await StudioDialog.confirm(text+" Continuer ?"))return;
  }
  try{
   button.disabled=true;
@@ -357,7 +357,7 @@ get("partner-list").addEventListener("click",async event=>{
  const button=event.target.closest("[data-partner-action]");if(!button)return;
  const row=state.partners.find(partner=>partner.id===button.closest("[data-partner-id]")?.dataset.partnerId);if(!row)return;
  if(button.dataset.partnerAction==="edit"){openPartner(row);return}
- if(!confirm(`Supprimer le partenaire « ${row.name} » ?`))return;
+ if(!await StudioDialog.confirm(`Supprimer le partenaire « ${row.name} » ?`))return;
  button.disabled=true;
  try{await api("/api/affiliate-partners/"+row.id,{method:"DELETE"});await loadPartners();say("Partenaire supprimé.")}
  catch(error){say(error.message,true)}finally{button.disabled=false}

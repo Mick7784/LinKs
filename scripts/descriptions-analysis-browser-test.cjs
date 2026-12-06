@@ -1,3 +1,4 @@
+const {onceDialog}=require('./dialog-bridge.cjs');
 // Catalogue-only analysis against a temporary database; no external traffic.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{mkdtempSync,rmSync,readFileSync,mkdirSync}=require('node:fs'),{tmpdir}=require('node:os'),{join}=require('node:path');
@@ -59,7 +60,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   await area.fill('SONOFF ZBDongle-P.\n'+reference);await sent;await area.fill('SONOFF ZBDongle-E.\n'+reference);release();await ready();await saved();
   const names=await root.locator('.description-product>strong').allTextContents();assert(names.includes('SONOFF ZBDongle-E'));assert(!names.includes('SONOFF ZBDongle-P'));assert.equal((await get()).selections.description_analysis[id].label,choice.label);
   // Explicit manual references are draft-owned, editable and persistent.
-  page.once('dialog',d=>d.accept('Home Assistant Green'));await root.getByRole('button',{name:'Ajouter une référence',exact:true}).click();await ready();await saved();
+  onceDialog(page,d=>d.accept('Home Assistant Green'));await root.getByRole('button',{name:'Ajouter une référence',exact:true}).click();await ready();await saved();
   await root.getByLabel('Référence manuelle',{exact:true}).fill('Home Assistant Green personnel');await ready();await saved();
   const withManual=await get();assert.equal(withManual.products.find(p=>p.kind==='manual-reference').query,'Home Assistant Green personnel');
   await open();await ready();assert.equal(await row().getByLabel('Intitulé dans cette description',{exact:true}).inputValue(),choice.label);assert(!await row().getByRole('checkbox').isChecked());assert.equal(await root.getByLabel('Référence manuelle',{exact:true}).inputValue(),'Home Assistant Green personnel');
@@ -70,7 +71,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   // The phase-2 recovery now includes analysis choices as well as free text.
   await context.setOffline(true);await row().getByLabel('Intitulé dans cette description',{exact:true}).fill('Choix conservé hors ligne 😀');await root.locator('.description-editor-status').filter({hasText:'Hors ligne'}).waitFor();
   await page.close({runBeforeUnload:false});await context.setOffline(false);page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await open();
-  const recoveredRoot=page.locator('#descriptions');page.once('dialog',d=>d.accept());await recoveredRoot.getByRole('button',{name:'Reprendre cette copie',exact:true}).click();
+  const recoveredRoot=page.locator('#descriptions');onceDialog(page,d=>d.accept());await recoveredRoot.getByRole('button',{name:'Reprendre cette copie',exact:true}).click();
   await poll(async()=>(await get()).selections.description_analysis[id].label==='Choix conservé hors ligne 😀');
   assert.deepEqual((await get()).manual_order,initialOrder);assert.equal((await get()).products.find(p=>p.kind==='manual-reference').query,'Home Assistant Green personnel');
   const after=await api('/api/backup');for(const key of ['tracked_links','tracked_tokens','tracking_sources','tracking_source_keys','short_aliases','counts'])assert.deepEqual(after.tables[key],before.tables[key],key);

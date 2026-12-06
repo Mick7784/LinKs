@@ -1,3 +1,4 @@
+const {onceDialog}=require('./dialog-bridge.cjs');
 // Temporary database, random local port and blocked external traffic.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{mkdtempSync,rmSync,mkdirSync,readFileSync}=require('node:fs'),{tmpdir}=require('node:os'),{join}=require('node:path');
@@ -61,7 +62,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   const renamed=latest.replace(support.heading,'😀 Mon soutien personnalisé');await area.fill(renamed);await saved();
   let doc=await get(original.id),supportAnchor=doc.sections.find(s=>s.id==='support');assert.equal(supportAnchor.status,'confirmed');assert(supportAnchor.quote.startsWith('😀 Mon soutien'));
   template.sections.find(s=>s.id==='support').text='Nouveau modèle indépendant';template=await api('templates/'+template.id+'/save',{...template,expected_revision:template.revision});
-  page.once('dialog',d=>d.accept());await root.locator('[data-anchor-id=support]').getByRole('button',{name:'Restaurer le contenu initial',exact:true}).click();await saved();
+  onceDialog(page,d=>d.accept());await root.locator('[data-anchor-id=support]').getByRole('button',{name:'Restaurer le contenu initial',exact:true}).click();await poll(async()=>(await get(original.id)).sections.find(s=>s.id==='support').quote===original.initial_sections.support);
   doc=await get(original.id);assert.equal(doc.sections.find(s=>s.id==='support').quote,original.initial_sections.support);
   assert.equal((await api('templates')).items[0].sections.find(s=>s.id==='support').text,'Nouveau modèle indépendant');
   // Move an intact section through plain text, without regenerating its neighbours.
@@ -72,7 +73,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   await root.getByRole('button',{name:'Importer par collage',exact:true}).click();await page.getByLabel('Description à importer',{exact:true}).fill(reference);await page.getByRole('button',{name:'Importer et remplacer le texte',exact:true}).click();await poll(async()=>await area.inputValue()===reference);await saved();
   doc=await get(original.id);assert.equal(doc.text,reference);assert(doc.sections.every(s=>s.status==='ambiguous'));assert(doc.text.includes('https://amzn.to/4yj9H0L'));
   const summary=root.locator('[data-anchor-id=summary]');await summary.getByRole('button',{name:'Voir la proposition 1',exact:true}).click();
-  page.once('dialog',d=>d.accept());await summary.getByRole('button',{name:'Associer à la sélection',exact:true}).click();await saved();
+  onceDialog(page,d=>d.accept());await summary.getByRole('button',{name:'Associer à la sélection',exact:true}).click();await poll(async()=>(await get(original.id)).sections.find(s=>s.id==='summary').status==='confirmed');
   doc=await get(original.id);const summaryAnchor=doc.sections.find(s=>s.id==='summary');assert.equal(summaryAnchor.status,'confirmed');assert.equal(S.slice(reference,summaryAnchor.start,summaryAnchor.end),summaryAnchor.quote);
   for(const theme of ['light','dark']){await page.selectOption('#theme-select',theme);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));if(process.env.DESCRIPTION_SCREENSHOTS){mkdirSync(process.env.DESCRIPTION_SCREENSHOTS,{recursive:true});await page.screenshot({path:join(process.env.DESCRIPTION_SCREENSHOTS,'editor-1920-'+theme+'.png')})}}
   // Another tab wins; the losing text stays visible and can become a separate draft.
@@ -81,7 +82,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   await area.fill(winner);await saved();await otherArea.fill(loser);await other.locator('.description-editor-status').filter({hasText:'Conflit de révision'}).waitFor();
   assert.equal(await otherArea.inputValue(),loser);assert.equal((await get(original.id)).text,winner);
   await other.getByRole('button',{name:'Voir la version serveur',exact:true}).click();assert.equal(await other.getByLabel('Version serveur — lecture seule',{exact:true}).inputValue(),winner);await other.getByRole('button',{name:'Fermer',exact:true}).click();
-  other.once('dialog',d=>d.accept());await other.getByRole('button',{name:'Enregistrer ma copie',exact:true}).click();await other.locator('.description-editor-status').filter({hasText:'Copie enregistrée'}).waitFor();
+  onceDialog(other,d=>d.accept());await other.getByRole('button',{name:'Enregistrer ma copie',exact:true}).click();await other.locator('.description-editor-status').filter({hasText:'Copie enregistrée'}).waitFor();
   const copies=(await api('drafts')).items.filter(x=>x.title.endsWith(' — copie'));assert.equal(copies.length,1);assert.equal(copies[0].text,loser);assert.equal((await get(original.id)).text,winner);await other.close();
   // Offline interruption: navigation reload reads only the server until explicit recovery.
   const beforeOffline=await get(original.id),offline=winner+'\nTravail hors ligne 👩🏽‍💻';
@@ -99,7 +100,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   await recovered.getByRole('button',{name:'Voir le texte',exact:true}).click();
   assert.equal(await recovered.getByLabel('Copie locale — lecture seule',{exact:true}).inputValue(),offline);
   await recovered.getByRole('button',{name:'Fermer',exact:true}).click();
-  recovered.once('dialog',d=>d.accept());await recovered.getByRole('button',{name:'Reprendre cette copie',exact:true}).click();await poll(async()=>(await get(original.id)).text===offline);await recovered.locator('.description-editor-status').filter({hasText:'Enregistré'}).waitFor();assert.equal(await recoveredArea.inputValue(),offline);
+  onceDialog(recovered,d=>d.accept());await recovered.getByRole('button',{name:'Reprendre cette copie',exact:true}).click();await poll(async()=>(await get(original.id)).text===offline);await recovered.locator('.description-editor-status').filter({hasText:'Enregistré'}).waitFor();assert.equal(await recoveredArea.inputValue(),offline);
   assert.equal((await get(original.id)).revision,beforeOffline.revision+1);
   // A committed request with a lost acknowledgement retries idempotently after restart.
   let lost,abort;const committed=new Promise(r=>lost=r),abortGate=new Promise(r=>abort=r);const beforeLost=await get(original.id);
@@ -110,7 +111,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   const recoveryKey=await restarted.evaluate(id=>Object.keys(localStorage).find(k=>k.startsWith('links:description-editor:')&&JSON.parse(localStorage.getItem(k)).id===id),original.id);assert(recoveryKey);
   let resumeAck,resumeSent;const resumeGate=new Promise(r=>resumeAck=r),resumeReceived=new Promise(r=>resumeSent=r);
   await restarted.route('**/drafts/'+original.id+'/save',async route=>{const response=await route.fetch();resumeSent();await resumeGate;await route.fulfill({response})},{times:1});
-  restarted.once('dialog',d=>d.accept());await restarted.getByRole('button',{name:'Reprendre cette copie',exact:true}).click();await resumeReceived;
+  onceDialog(restarted,d=>d.accept());await restarted.getByRole('button',{name:'Reprendre cette copie',exact:true}).click();await resumeReceived;
   // Simulate the originating tab writing a newer local recovery while ours saves.
   await restarted.evaluate(key=>{const copy=JSON.parse(localStorage.getItem(key));copy.fields.text+='\nAutre saisie à conserver';copy.savedAt=new Date().toISOString();localStorage.setItem(key,JSON.stringify(copy))},recoveryKey);
   resumeAck();await restarted.locator('.description-editor-status').filter({hasText:'Enregistré'}).waitFor();
@@ -134,11 +135,11 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   const conflictContext=await editorContext(conflictStorage),stale=await conflictContext.newPage();await open(stale,second.title);
   const staleArea=stale.getByLabel('Texte de la description',{exact:true});
   assert.equal(await staleArea.inputValue(),second.text);
-  stale.once('dialog',d=>d.accept());await stale.getByRole('button',{name:'Reprendre cette copie',exact:true}).click();
-  assert.equal(await staleArea.inputValue(),unsaved);
+  onceDialog(stale,d=>d.accept());await stale.getByRole('button',{name:'Reprendre cette copie',exact:true}).click();
   await stale.locator('.description-editor-status').filter({hasText:'Copie récupérée — conflit avec la version serveur'}).waitFor({timeout:3000});
+  assert.equal(await staleArea.inputValue(),unsaved);
   assert.equal((await get(second.id)).revision,finalized.document.revision);
-  stale.once('dialog',d=>d.accept());await stale.getByRole('button',{name:'Enregistrer ma copie',exact:true}).click();
+  onceDialog(stale,d=>d.accept());await stale.getByRole('button',{name:'Enregistrer ma copie',exact:true}).click();
   await stale.locator('.description-editor-status').filter({hasText:'Copie enregistrée'}).waitFor();
   assert.equal((await api('drafts')).items.find(x=>x.title===second.title+' — copie')?.text,unsaved);
   assert.equal((await get(second.id)).text,second.text);assert.equal((await get(second.id)).revision,finalized.document.revision);

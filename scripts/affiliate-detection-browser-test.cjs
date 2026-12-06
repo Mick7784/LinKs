@@ -1,3 +1,4 @@
+const {onDialog}=require('./dialog-bridge.cjs');
 // Detection, explicit overrides and destination snapshots on disposable data.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn,execFileSync}=require('node:child_process');
@@ -19,7 +20,7 @@ const {mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join,
   const context=await browser.newContext({viewport:{width:1440,height:1000}});
   await context.route('https://shop.reolink.com/**',route=>route.fulfill({body:'Destination test'}));
   const page=await context.newPage(),errors=[];let approve=true,confirmations=[];
-  page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>{confirmations.push(dialog.message());return approve?dialog.accept():dialog.dismiss()});
+  page.on('pageerror',error=>errors.push(error.message));onDialog(page,dialog=>{confirmations.push(dialog.message());return approve?dialog.accept():dialog.dismiss()});
   await page.goto(origin);await page.locator('.sw-overview').waitFor();await page.click('[data-tab="tracked-links"]');
   const legacyRow=page.locator(`[data-tracked-id="${legacy.id}"]`);await legacyRow.waitFor();await legacyRow.locator('[data-tracked-action="edit"]').click();
   await page.waitForFunction(url=>document.getElementById('tracked-final-link').getAttribute('href')===url,legacy.url);

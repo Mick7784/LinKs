@@ -36,7 +36,7 @@ window.LinksDescriptions=(()=>{
   const up=button('↑',()=>move(items,index,index-1)),down=button('↓',()=>move(items,index,index+1));up.setAttribute('aria-label','Monter '+label);down.setAttribute('aria-label','Descendre '+label);up.disabled=index===0;down.disabled=index===items.length-1;
   const position=node('input');position.type='number';position.min=1;position.max=items.length;position.value=index+1;position.setAttribute('aria-label','Position de '+label);
   position.addEventListener('change',()=>{const n=Number(position.value);if(Number.isInteger(n))move(items,index,n-1)});
-  actions.append(grip,up,down,position,button('Supprimer',()=>{if(confirm('Supprimer « '+label+' » de ce modèle ?')){items.splice(index,1);changed();render()}}));return actions;
+  actions.append(grip,up,down,position,button('Supprimer',async()=>{if(await StudioDialog.confirm('Supprimer « '+label+' » de ce modèle ?')){items.splice(index,1);changed();render()}}));return actions;
  }
  function bindings(owner){
   const box=node('div',undefined,'description-bindings');
@@ -80,7 +80,7 @@ window.LinksDescriptions=(()=>{
   text.append(document.createTextNode(content.slice(offset)));host.append(text);
  }
  async function refresh(){[templates,drafts,catalogue]=await Promise.all([request('templates').then(x=>x.items),request('drafts').then(x=>x.items),request('catalogue')])}
- function canDiscard(){return !dirty||confirm('Abandonner les modifications non enregistrées de ce modèle ?')}
+ async function canDiscard(){return !dirty||await StudioDialog.confirm('Abandonner les modifications non enregistrées de ce modèle ?')}
  async function save(){
   if(!model)return;busy=true;const revision=editRevision;
   try{const result=await request(model.id?'templates/'+model.id+'/save':'templates',{...model,expected_revision:model.revision});
@@ -91,13 +91,13 @@ window.LinksDescriptions=(()=>{
  }
  function renderTemplates(){
   const bar=node('div',undefined,'description-toolbar'),chooser=node('select');chooser.setAttribute('aria-label','Modèle de description');chooser.add(new Option('Choisir un modèle',''));for(const t of templates)chooser.add(new Option(t.name,t.id));chooser.value=model?.id||'';
-  chooser.addEventListener('change',()=>{if(busy||!canDiscard()){chooser.value=model?.id||'';return}model=clone(templates.find(x=>x.id===chooser.value)||null);dirty=false;render();run(preview)});
-  bar.append(chooser,button('Nouveau modèle',()=>{if(!canDiscard())return;model={name:'Nouveau modèle',platform:'youtube',sections:[]};dirty=true;render()}),button('Recharger',async()=>{if(!canDiscard())return;const key=model?.id,revision=editRevision;await refresh();if(revision!==editRevision||key!==model?.id){message('Votre saisie a changé pendant le chargement ; elle est conservée.');return}model=clone(templates.find(x=>x.id===key)||templates[0]||null);dirty=false;render();await preview()}));root.append(bar);
+  chooser.addEventListener('change',async()=>{if(busy||!await canDiscard()){chooser.value=model?.id||'';return}model=clone(templates.find(x=>x.id===chooser.value)||null);dirty=false;render();run(preview)});
+  bar.append(chooser,button('Nouveau modèle',async()=>{if(!await canDiscard())return;model={name:'Nouveau modèle',platform:'youtube',sections:[]};dirty=true;render()}),button('Recharger',async()=>{if(!await canDiscard())return;const key=model?.id,revision=editRevision;await refresh();if(revision!==editRevision||key!==model?.id){message('Votre saisie a changé pendant le chargement ; elle est conservée.');return}model=clone(templates.find(x=>x.id===key)||templates[0]||null);dirty=false;render();await preview()}));root.append(bar);
   if(!model){root.append(node('p','Créez un modèle pour préparer vos descriptions.'));return}
   const fields=node('div',undefined,'description-fields');fields.append(field('Nom du modèle',model,'name'),field('Plateforme',model,'platform'));root.append(fields);
   const actions=node('div',undefined,'description-toolbar'),saveButton=button('Enregistrer le modèle',save,'primary');saveButton.dataset.saveTemplate='';saveButton.disabled=!dirty;actions.append(saveButton);
   if(model.id){
-   actions.append(button('Dupliquer',async()=>{if(!canDiscard())return;const name=prompt('Nom de la copie',model.name+' — copie');if(!name)return;model=await request('templates/'+model.id+'/duplicate',{name,expected_revision:model.revision});dirty=false;await refresh();render();await preview()}),button('Supprimer le modèle',async()=>{if(!confirm('Supprimer ce modèle ? Les brouillons et versions existants seront conservés.'))return;await request('templates/'+model.id+'/delete',{expected_revision:model.revision});dirty=false;await refresh();model=clone(templates[0]||null);render()}));
+   actions.append(button('Dupliquer',async()=>{if(!await canDiscard())return;const name=await StudioDialog.prompt('Nom de la copie',model.name+' — copie');if(!name)return;model=await request('templates/'+model.id+'/duplicate',{name,expected_revision:model.revision});dirty=false;await refresh();render();await preview()}),button('Supprimer le modèle',async()=>{if(!await StudioDialog.confirm('Supprimer ce modèle ? Les brouillons et versions existants seront conservés.'))return;await request('templates/'+model.id+'/delete',{expected_revision:model.revision});dirty=false;await refresh();model=clone(templates[0]||null);render()}));
   }
   root.append(actions,node('p','Les textes permanents sont préremplis et restent modifiables dans chaque description. Les liens de référence ne sont pas insérés tant que leur association n’est pas résolue.','muted'));
   const layout=node('div',undefined,'description-template-layout'),sections=node('div'),side=node('aside',undefined,'description-template-preview');
@@ -107,7 +107,7 @@ window.LinksDescriptions=(()=>{
  }
  function renderDrafts(){
   const toolbar=node('div',undefined,'description-toolbar'),selector=node('select');selector.setAttribute('aria-label','Modèle du nouveau brouillon');for(const t of templates)selector.add(new Option(t.name,t.id));
-  const create=button('Nouveau brouillon',async()=>{const t=templates.find(x=>x.id===selector.value);if(!t)return;const title=prompt('Titre interne de la description');if(!title)return;const draft=await request('drafts',{title,template_id:t.id,template_revision:t.revision});await refresh();render();showDraft(draft);message('Brouillon enregistré à partir d’une copie du modèle.')} ,'primary');create.disabled=!templates.length;
+  const create=button('Nouveau brouillon',async()=>{const t=templates.find(x=>x.id===selector.value);if(!t)return;const title=await StudioDialog.prompt('Titre interne de la description');if(!title)return;const draft=await request('drafts',{title,template_id:t.id,template_revision:t.revision});await refresh();render();showDraft(draft);message('Brouillon enregistré à partir d’une copie du modèle.')} ,'primary');create.disabled=!templates.length;
   toolbar.append(selector,create);root.append(toolbar);
   if(!drafts.length)root.append(node('p','Aucune description enregistrée. Choisissez un modèle pour préparer un brouillon.'));
   const list=node('div',undefined,'description-draft-list');for(const draft of drafts){const row=node('article');row.append(node('strong',draft.title),node('span','Brouillon · '+new Date(draft.updated_at).toLocaleString('fr-FR')),button('Ouvrir',()=>showDraft(draft)));list.append(row)}root.append(list);

@@ -1,3 +1,4 @@
+const {onDialog}=require('./dialog-bridge.cjs');
 // Copy checks: delayed clipboard activation, verdicts, fallback in modal, preservation.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn,execFileSync}=require('node:child_process');
@@ -51,7 +52,7 @@ const {mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join,
   const page=await context.newPage(),errors=[],dialogs=[];
   let verdict={status:'valid',http_status:200},networkFailure=false,approve=false,tokenCalls=0;
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('dialog',async d=>{dialogs.push({type:d.type(),message:d.message(),value:d.defaultValue()});if(d.type()==='confirm'&&approve)await d.accept();else await d.dismiss()});
+  onDialog(page,async d=>{dialogs.push({type:d.type(),message:d.message(),value:d.defaultValue()});if(d.type()==='confirm'&&approve)await d.accept();else await d.dismiss()});
   page.on('request',r=>{if(r.url().endsWith('/token'))tokenCalls++});
   await context.route('**/api/tracked-links/*/check-destination',async route=>{
    assert.equal(route.request().method(),'POST');
@@ -134,7 +135,7 @@ const {mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join,
   });
   const real=await native.newPage();
   real.on('pageerror',e=>errors.push(e.message));
-  real.on('dialog',async d=>{errors.push('Unexpected native clipboard dialog: '+d.message());await d.dismiss()});
+  onDialog(real,async d=>{errors.push('Unexpected native clipboard dialog: '+d.message());await d.dismiss()});
   await real.goto(origin);await real.locator('.sw-overview').waitFor();
   await real.locator('[data-tab="tracked-links"]').click();
   await real.selectOption('#source-'+link.id,sources[0].id);

@@ -70,7 +70,7 @@ window.LinksDescriptionEditor=(()=>{'use strict';
   }
   async fork(){
    if(this.saving)return;
-   if(!confirm('Enregistrer votre texte dans un nouveau brouillon, en conservant la version serveur actuelle ?'))return;
+   if(!await StudioDialog.confirm('Enregistrer votre texte dans un nouveau brouillon, en conservant la version serveur actuelle ?'))return;
    const oldKey=this.key(),oldId=this.doc.id;
    if(!this.copyPending)this.copyPending={operation:{...fields(this.doc),title:S.slice(this.doc.title,0,140)+' — copie',expected_revision:this.doc.revision,mutation_id:window.LinksUUID()},generation:this.generation,title:this.doc.title};
    const {operation,generation,title}=this.copyPending;
@@ -85,13 +85,13 @@ window.LinksDescriptionEditor=(()=>{'use strict';
   }
   async serverVersion(){try{const response=await request('drafts/'+this.doc.id);await dialog('Version serveur — lecture seule',response.document.text)}catch(error){this.message=error.message;this.paint()}}
   async reload(){
-   if(!confirm('Ouvrir la version serveur ? Votre saisie non enregistrée restera disponible dans les récupérations locales.'))return;
+   if(!await StudioDialog.confirm('Ouvrir la version serveur ? Votre saisie non enregistrée restera disponible dans les récupérations locales.'))return;
    if(this.saving)return;clearTimeout(this.timer);this.persist();const generation=this.generation;this.saving=true;this.paint();
    try{const response=await request('drafts/'+this.doc.id);if(this.generation!==generation){this.message='Votre saisie a changé pendant le chargement ; elle est conservée';return}this.doc=response.document;this.writer=window.LinksUUID();this.generation=0;this.ack=0;this.pending=null;this.copyPending=null;this.blocked=false;this.history=[];this.future=[];this.recoveryOrigin=null;this.selection={start:0,end:0};this.message='Version serveur chargée';this.mount(this.host,this.onFork)}catch(error){this.message=error.message}finally{this.saving=false;this.paint();if(this.dirty()&&!this.blocked)this.timer=setTimeout(()=>this.save(),700)}
   }
-  recover(key,value){
+  async recover(key,value){
    if(this.saving)return;
-   if(!confirm('Reprendre cette copie locale ? Les emplacements ambigus resteront à confirmer.'))return;
+   if(!await StudioDialog.confirm('Reprendre cette copie locale ? Les emplacements ambigus resteront à confirmer.'))return;
    const expectedIds=this.doc.template_snapshot.sections.map(s=>s.id).sort().join('|');
    if(typeof value.fields.title!=='string'||value.fields.sections.map(s=>s.id).sort().join('|')!==expectedIds){this.message='Cette récupération est incompatible ; son texte reste consultable.';this.paint();return}
    // Keep the current unsaved copy as a separate recovery before switching.
@@ -111,16 +111,16 @@ window.LinksDescriptionEditor=(()=>{'use strict';
    if(this.copyPending){this.copyPending.generation=this.generation-(value.copyPending.generation!==value.generation?1:0);this.blocked=true}
    this.message=this.blocked?'Copie récupérée — conflit avec la version serveur':'Copie locale récupérée';this.writeArea();if(this.title)this.title.value=this.doc.title;this.persist();this.paint();if(!this.blocked)this.timer=setTimeout(()=>this.save(),700);
   }
-  bind(anchor,span){
-   if(!confirm('Confirmer cet emplacement pour « '+this.definition(anchor.id).name+' » ?'))return;
+  async bind(anchor,span){
+   if(!await StudioDialog.confirm('Confirmer cet emplacement pour « '+this.definition(anchor.id).name+' » ?'))return;
    try{const anchors=S.bind(this.doc.text,this.doc.sections,anchor.id,span.start,span.end);this.remember();this.doc.sections=anchors;this.changed()}
    catch(error){this.message=error.message;this.paint()}
   }
   definition(id){return this.doc.template_snapshot.sections.find(s=>s.id===id)}
-  restore(anchor){
+  async restore(anchor){
    if(anchor.status!=='confirmed')return;
    const initial=this.doc.initial_sections[anchor.id];
-   if(!confirm('Restaurer uniquement « '+this.definition(anchor.id).name+' » depuis sa copie initiale ? Cette opération est annulable.\n\n'+initial))return;
+   if(!await StudioDialog.confirm('Restaurer uniquement « '+this.definition(anchor.id).name+' » depuis sa copie initiale ? Cette opération est annulable.\n\n'+initial))return;
    const content=S.slice(this.doc.text,0,anchor.start)+initial+S.slice(this.doc.text,anchor.end),end=anchor.start+S.points(initial).length;
    let anchors=S.track(this.doc.text,content,this.doc.sections,this.doc.template_snapshot.sections);
    try{anchors=S.bind(content,anchors,anchor.id,anchor.start,end);this.apply(content,{anchors,selection:{start:anchor.start,end}})}catch(error){this.message=error.message;this.paint()}
@@ -133,7 +133,7 @@ window.LinksDescriptionEditor=(()=>{'use strict';
    this.count.textContent=S.points(this.doc.text).length.toLocaleString('fr-FR')+' caractères';this.undoButton.disabled=!this.history.length;this.redoButton.disabled=!this.future.length;
    this.conflict.hidden=!this.blocked;this.saveButton.disabled=this.saving||this.blocked||!this.dirty();
    this.recoveryBox.replaceChildren();for(const {key,value} of this.recoveries()){
-    const row=node('div',undefined,'description-recovery');row.append(node('p','Copie locale du '+new Date(value.savedAt).toLocaleString('fr-FR')+' (cet appareil, éventuellement un autre onglet)'),action('Voir le texte',()=>dialog('Copie locale — lecture seule',value.fields.text)),action('Reprendre cette copie',()=>this.recover(key,value)),action('Supprimer cette copie locale',()=>{if(confirm('Supprimer cette récupération locale ?')){try{localStorage.removeItem(key)}catch{}this.paint()}}));this.recoveryBox.append(row);
+    const row=node('div',undefined,'description-recovery');row.append(node('p','Copie locale du '+new Date(value.savedAt).toLocaleString('fr-FR')+' (cet appareil, éventuellement un autre onglet)'),action('Voir le texte',()=>dialog('Copie locale — lecture seule',value.fields.text)),action('Reprendre cette copie',()=>this.recover(key,value)),action('Supprimer cette copie locale',async()=>{if(await StudioDialog.confirm('Supprimer cette récupération locale ?')){try{localStorage.removeItem(key)}catch{}this.paint()}}));this.recoveryBox.append(row);
    }
    if(this.mode==='analysis'){this.analysis.render(this.assistant);return}
    this.assistant.replaceChildren();

@@ -1,3 +1,4 @@
+const {onDialog}=require('./dialog-bridge.cjs');
 // Backup transfer through the unchanged Settings UI; synthetic data only.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn,execFileSync}=require('node:child_process');
@@ -20,7 +21,7 @@ const {tmpdir}=require('node:os'),{join,resolve}=require('node:path');
   const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true}),errors=[],confirmations=[];
   let approve=false;
   page.on('pageerror',error=>errors.push(error.message));
-  page.on('dialog',dialog=>{confirmations.push(dialog.message());return approve?dialog.accept():dialog.dismiss()});
+  onDialog(page,dialog=>{confirmations.push(dialog.message());return approve?dialog.accept():dialog.dismiss()});
   await page.goto(origin);await page.locator('.sw-overview').waitFor();await page.locator('[data-tab="settings"]').click();
   await page.locator('[data-settings-section="maintenance"]').click();await page.locator('#backup-panel').waitFor();
   const downloaded=page.waitForEvent('download');await page.locator('#download-backup').click();const download=await downloaded;

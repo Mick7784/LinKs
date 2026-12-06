@@ -1,3 +1,4 @@
+const {onceDialog}=require('./dialog-bridge.cjs');
 // Isolated random-port server and disposable database; no merchant or production requests.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{mkdtempSync,rmSync,mkdirSync}=require('node:fs'),{tmpdir}=require('node:os'),{join}=require('node:path');
@@ -80,15 +81,15 @@ s.serve_forever()`;
   await api('templates/'+template.id+'/save',{...template,name:'Autre onglet',expected_revision:template.revision});
   await save.click();await root.locator('[data-description-status]').filter({hasText:'changé ailleurs'}).waitFor();
   assert.equal(await root.getByLabel('Nom du modèle',{exact:true}).inputValue(),'Saisie locale conservée');
-  page.once('dialog',dialog=>dialog.accept());await root.getByRole('button',{name:'Recharger',exact:true}).click();
+  onceDialog(page,dialog=>dialog.accept());await root.getByRole('button',{name:'Recharger',exact:true}).click();
   await root.getByLabel('Nom du modèle',{exact:true}).filter({visible:true}).waitFor();
   await page.waitForFunction(()=>document.querySelector('#descriptions input')?.value==='Autre onglet');
   // Duplicate includes the saved section IDs; editing the copy is independent.
-  page.once('dialog',dialog=>dialog.accept('Modèle copié'));await root.getByRole('button',{name:'Dupliquer',exact:true}).click();
+  onceDialog(page,dialog=>dialog.accept('Modèle copié'));await root.getByRole('button',{name:'Dupliquer',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#descriptions input')?.value==='Modèle copié');
   assert.equal((await api('templates')).items.length,2);
   await root.getByRole('button',{name:'Descriptions',exact:true}).click();
-  page.once('dialog',dialog=>dialog.accept('Brouillon de référence'));await root.getByRole('button',{name:'Nouveau brouillon',exact:true}).click();
+  onceDialog(page,dialog=>dialog.accept('Brouillon de référence'));await root.getByRole('button',{name:'Nouveau brouillon',exact:true}).click();
   await root.getByLabel('Texte de la description',{exact:true}).waitFor();
   assert.equal(await root.getByLabel('Titre interne',{exact:true}).inputValue(),'Brouillon de référence');
   const draft=(await api('drafts')).items[0];assert(draft.text.includes('BOOST'));assert(!draft.text.includes('amzn.to'));
@@ -97,7 +98,7 @@ s.serve_forever()`;
    await page.selectOption('#theme-select',theme);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    if(process.env.DESCRIPTION_SCREENSHOTS){mkdirSync(process.env.DESCRIPTION_SCREENSHOTS,{recursive:true});await page.screenshot({path:join(process.env.DESCRIPTION_SCREENSHOTS,'descriptions-1920-'+theme+'.png'),fullPage:false})}
   }
-  page.once('dialog',dialog=>dialog.accept());await root.getByRole('button',{name:'Supprimer le modèle',exact:true}).click();
+  onceDialog(page,dialog=>dialog.accept());await root.getByRole('button',{name:'Supprimer le modèle',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#descriptions input')?.value==='Autre onglet');
   assert.equal((await api('drafts')).items[0].text,draft.text);
   assert.equal((await api('templates')).items.length,1);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);

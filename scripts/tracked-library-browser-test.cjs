@@ -1,3 +1,4 @@
+const {onDialog}=require('./dialog-bridge.cjs');
 // Real library journey on a disposable database, including old published URLs.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -34,7 +35,7 @@ const {join,resolve}=require('node:path');
   await context.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>{window.copiedLink=value}}}));
   const page=await context.newPage(),errors=[],writes=[];page.on('pageerror',error=>errors.push(error.message));
   page.on('request',request=>{if(['POST','PUT'].includes(request.method())&&/\/api\/tracked-links(?:\/[a-f0-9]{32})?$/.test(new URL(request.url()).pathname))writes.push(request.postDataJSON())});
-  page.on('dialog',dialog=>dialog.accept());
+  onDialog(page,dialog=>dialog.accept());
   await page.goto(origin);await page.locator('.sw-overview').waitFor();
   const nav=async id=>{await page.locator(`[data-tab="${id}"]`).click();await page.locator(`#${id}.active`).waitFor()};
   const checkEditor=async stage=>{

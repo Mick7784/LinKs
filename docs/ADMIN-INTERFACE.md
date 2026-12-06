@@ -90,3 +90,11 @@ Statistiques conserve son composant d’onglets spécialisé.
 Le défilement interne des partenaires d’Affiliation adapte cette navigation
 au volume de rubriques.
 Les aperçus publics intégrés et le rendu YouTube gardent leurs propres styles.
+
+## Confirmations et saisies
+
+Les boîtes natives `confirm`, `alert` et `prompt` sont interdites (un test Python le vérifie).
+`StudioDialog` (`admin/dialog.js`) fournit `confirm`, `alert` et `prompt` sous forme de promesses : dialogue modal
+`<dialog>` nommé et décrit, focus initial sur Annuler pour les actions destructives, Échap pour annuler,
+retour du focus à l’élément d’origine. Les tests navigateur y répondent avec `scripts/dialog-bridge.cjs`
+(`onDialog` / `onceDialog`) ; l’action suit la réponse, donc un test attend l’état final plutôt que le clic.

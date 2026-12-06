@@ -1,3 +1,4 @@
+const {onceDialog}=require('./dialog-bridge.cjs');
 // Catalogue-only analysis against a temporary database; no external traffic.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{mkdtempSync,rmSync,readFileSync,mkdirSync}=require('node:fs'),{tmpdir}=require('node:os'),{join}=require('node:path');
@@ -57,7 +58,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   await open();const root=page.locator('#descriptions'),area=page.getByLabel('Texte de la description',{exact:true}),saved=()=>root.locator('.description-editor-status').filter({hasText:'Enregistré'}).waitFor();
   await root.getByRole('button',{name:'Importer par collage',exact:true}).click();await page.getByLabel('Description à importer',{exact:true}).fill(reference);await page.getByRole('button',{name:'Importer et remplacer le texte',exact:true}).click();await saved();
   await root.getByRole('button',{name:'Sections',exact:true}).click();
-  for(const id of ['summary','support','affiliate','videos','chapters','community','hashtags']){const anchor=root.locator('[data-anchor-id="'+id+'"]');if(await anchor.getByRole('button',{name:'Confirmer la proposition 1',exact:true}).count()){page.once('dialog',d=>d.accept());await anchor.getByRole('button',{name:'Confirmer la proposition 1',exact:true}).click();await saved()}}
+  for(const id of ['summary','support','affiliate','videos','chapters','community','hashtags']){const anchor=root.locator('[data-anchor-id="'+id+'"]');if(await anchor.getByRole('button',{name:'Confirmer la proposition 1',exact:true}).count()){onceDialog(page,d=>d.accept());await anchor.getByRole('button',{name:'Confirmer la proposition 1',exact:true}).click();await saved()}}
   doc=await get();assert.equal(doc.text,reference);assert(doc.sections.every(a=>a.status==='confirmed'));
   const payload=()=>({text:doc.text,sections:doc.sections,analysis_version:1,products:doc.products,selections:doc.selections,manual_order:doc.manual_order});
   let analyzed=await api('/api/descriptions/drafts/'+draft.id+'/analyze',payload());
@@ -102,7 +103,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   await page.getByLabel('URL YouTube facultative',{exact:true}).fill('https://youtu.be/eRgBHrvzJDw');await saved();assert.equal((await get()).youtube_url,'https://youtu.be/eRgBHrvzJDw');
   await page.getByRole('button',{name:'Comparer ces versions',exact:true}).click();const versionComparison=page.getByRole('dialog').filter({has:page.getByRole('heading',{name:'Comparaison des versions immuables',exact:true})});await versionComparison.getByLabel('Afficher uniquement les modifications',{exact:true}).check();assert((await versionComparison.innerText()).includes('#Recette'));await versionComparison.getByRole('button',{name:'Fermer',exact:true}).click();
   const versionRow=page.getByRole('dialog').locator('[data-version-id="'+versions[0].id+'"]');await versionRow.locator('summary').first().click();
-  page.once('dialog',d=>d.accept());await versionRow.getByRole('button',{name:'Restaurer dans un nouveau brouillon',exact:true}).click();await poll(async()=>await root.getByLabel('Titre interne',{exact:true}).inputValue().then(t=>t.includes('restauré')));
+  onceDialog(page,d=>d.accept());await versionRow.getByRole('button',{name:'Restaurer dans un nouveau brouillon',exact:true}).click();await poll(async()=>await root.getByLabel('Titre interne',{exact:true}).inputValue().then(t=>t.includes('restauré')));
   assert.equal(await area.inputValue(),finalText);assert.equal((await api('/api/descriptions/drafts/'+draft.id+'/versions')).items.find(v=>v.id===versions[0].id).text,finalText);
   const after=await api('/api/backup');assert.deepEqual(after.tables.counts,before.tables.counts);assert.deepEqual(after.tables.tracking_sources,before.tables.tracking_sources);assert(after.tables.tracked_tokens.every(t=>t.click_total===0));
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);console.log('Description workflow browser: SMLIGHT import, historical links, partial application, lost response, idempotent retry, exact Amazon, comparison, undo, finalization, clipboard fallback and immutable restoration OK');

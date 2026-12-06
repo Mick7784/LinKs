@@ -1,3 +1,4 @@
+const {onDialog}=require('./dialog-bridge.cjs');
 // Platform-first selection, preserved historical aliases and real PulSe retrieval.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn,execFileSync}=require('node:child_process');
@@ -17,7 +18,7 @@ const {mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join,
   const pulseFresh=await api('/api/pulse/story-link',{type:'independent',id:fresh.id},'POST',true);assert.equal(pulseFresh.source_id,instagram.id);
   assert((await api('/api/pulse/links',undefined,'GET',true)).links.some(row=>row.id===fresh.id));
   browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH});const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
-  page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());
+  page.on('pageerror',error=>errors.push(error.message));onDialog(page,dialog=>dialog.accept());
   await page.goto(origin);await page.locator('.sw-overview').waitFor();await page.click('[data-tab="tracked-links"]');
   const row=page.locator(`[data-tracked-id="${fresh.id}"]`);await row.waitFor();assert.equal(await row.locator('select').inputValue(),instagram.id);
   assert.equal(await row.locator('optgroup').first().getAttribute('label'),'Plateformes');assert(await row.locator('optgroup[label="Historiques"] option').filter({hasText:'Instagram Story'}).count());

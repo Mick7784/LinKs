@@ -1,3 +1,4 @@
+const {onDialog}=require('./dialog-bridge.cjs');
 // Partner configuration only: existing tracked destinations must stay untouched.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn,execFileSync}=require('node:child_process');
@@ -15,7 +16,7 @@ const {mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join,
   browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH});
   const context=await browser.newContext({viewport:{width:1440,height:1000}});
   await context.route('https://redirect.example/**',route=>route.fulfill({body:'Vérification manuelle'}));
-  const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());
+  const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));onDialog(page,dialog=>dialog.accept());
   const nav=async()=>{await page.click('[data-tab="tracked-links"]');await page.locator('#partner-list [data-partner-id]').first().waitFor()};
   await page.goto(origin);await page.locator('.sw-overview').waitFor();await nav();
   const defaults=(await api('/api/affiliate-partners')).items;assert.equal(defaults.length,3);

@@ -170,7 +170,7 @@
    $('aff-mfa-confirm').onclick=async()=>{try{await call('confirm',{confirmed:true,version:pendingVersion});if(live()){clearInterval(mfaTimer);$('aff-mfa-code').textContent='';await loadState();say('Activation MFA confirmée dans LinKs.')}}catch(error){if(live())state.textContent=error.message}};
    $('aff-mfa-cancel').onclick=async()=>{try{await call('cancel',{version:pendingVersion});if(live()){clearInterval(mfaTimer);$('aff-mfa-code').textContent='';await loadState()}}catch(error){if(live())state.textContent=error.message}};
    $('aff-mfa-replace').onclick=()=>{form.hidden=false;manage.hidden=true;state.textContent='La clé actuelle reste active jusqu’à la confirmation de sa remplaçante.'};
-   $('aff-mfa-remove').onclick=async()=>{if(!confirm('Supprimer la clé MFA enregistrée dans LinKs ?'))return;try{await call('remove');if(live()){clearInterval(mfaTimer);$('aff-mfa-code').textContent='';await loadState();say('Clé MFA supprimée de LinKs.')}}catch(error){if(live())state.textContent=error.message}};
+   $('aff-mfa-remove').onclick=async()=>{if(!await StudioDialog.confirm('Supprimer la clé MFA enregistrée dans LinKs ?'))return;try{await call('remove');if(live()){clearInterval(mfaTimer);$('aff-mfa-code').textContent='';await loadState();say('Clé MFA supprimée de LinKs.')}}catch(error){if(live())state.textContent=error.message}};
    loadState().catch(error=>{if(live())state.textContent=error.message});
  }
  function renderAmazon(current){

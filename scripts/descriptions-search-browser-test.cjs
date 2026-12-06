@@ -1,3 +1,4 @@
+const {onceDialog}=require('./dialog-bridge.cjs');
 // Explicit merchant preparation with simulated responses and blocked external traffic.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{mkdtempSync,rmSync,readFileSync,mkdirSync}=require('node:fs'),{tmpdir}=require('node:os'),{join}=require('node:path');
@@ -67,7 +68,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   const popupPromise=context.waitForEvent('page');await merchant('amazon').getByRole('link',{name:'Ouvrir sur Amazon',exact:true}).click();const popup=await popupPromise;await popup.waitForLoadState();assert(popup.url().startsWith('https://www.amazon.fr/s?'));await popup.close();assert.equal(await merchant('amazon').getByLabel('Lien affilié Amazon',{exact:true}).inputValue(),amazon);
   // Interrupted input is recovered with search results, choices and manual order.
   await context.setOffline(true);await merchant('amazon').getByLabel('Intitulé marchand',{exact:true}).fill('Titre marchand hors ligne 😀');await root.locator('.description-editor-status').filter({hasText:'Hors ligne'}).waitFor();await page.close({runBeforeUnload:false});await context.setOffline(false);
-  page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await open();root=page.locator('#descriptions');page.once('dialog',d=>d.accept());await root.getByRole('button',{name:'Reprendre cette copie',exact:true}).click();
+  page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await open();root=page.locator('#descriptions');onceDialog(page,d=>d.accept());await root.getByRole('button',{name:'Reprendre cette copie',exact:true}).click();
   await poll(async()=>(await get()).selections.merchant_search.products[id].merchants.amazon.label==='Titre marchand hors ligne 😀');await ready();
   const recovered=await get();assert.equal(recovered.selections.merchant_search.products[id].merchants.amazon.prepared.url,amazon);assert(recovered.selections.merchant_search.products[id].merchants.domadoo.selected);assert.deepEqual(recovered.manual_order,chosen.manual_order);assert.equal(recovered.text,'😀 Test marchand.\n'+reference);
   await product().locator('[data-search-product]>summary').click();await merchant('amazon').locator('summary').click();

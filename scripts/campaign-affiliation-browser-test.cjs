@@ -1,3 +1,4 @@
+const {onDialog}=require('./dialog-bridge.cjs');
 // Real campaign affiliation and duplicate reuse; disposable data, no external shops.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn,execFileSync}=require('node:child_process'),{mkdtempSync,rmSync}=require('node:fs');
@@ -22,7 +23,7 @@ const {tmpdir}=require('node:os'),{join,resolve}=require('node:path');
   await context.route('**/api/tracked-links/*/check-destination',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'valid',http_status:200})}));
   for(const domain of ['shop.reolink.com','eu.sanyipacetoilet.com','www.domadoo.fr'])await context.route('https://'+domain+'/**',route=>route.fulfill({contentType:'text/html',body:'<title>Destination de test</title>'}));
   const page=await context.newPage(),errors=[],confirmations=[];let approve=true;
-  page.on('pageerror',error=>errors.push(error.message));page.on('dialog',async dialog=>{confirmations.push(dialog.message());approve?await dialog.accept():await dialog.dismiss()});
+  page.on('pageerror',error=>errors.push(error.message));onDialog(page,async dialog=>{confirmations.push(dialog.message());approve?await dialog.accept():await dialog.dismiss()});
   const fields=page.locator('#block-form'),final=page.locator('#campaign-final-link');
   const preview=async url=>page.waitForFunction(expected=>document.getElementById('campaign-final-link').getAttribute('href')===expected,url);
   const save=async()=>{await fields.locator('button[value=default]').click();await page.waitForFunction(()=>!document.getElementById('block-dialog').open)};

@@ -1,3 +1,4 @@
+const {onDialog}=require('./dialog-bridge.cjs');
 // Actual responsive Settings journeys and persistent preview document regression.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn,execFileSync}=require('node:child_process'),{mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{resolve,join}=require('node:path');
@@ -7,7 +8,7 @@ const {spawn,execFileSync}=require('node:child_process'),{mkdtempSync,rmSync}=re
  const api=async(path,data,method=data?'POST':'GET')=>{const response=await fetch(origin+path,{method,headers:{'Content-Type':'application/json','X-Links-Request':'1'},body:data?JSON.stringify(data):undefined});assert(response.ok,await response.clone().text());return response.status===204?null:response.json()};
  try{for(let i=0;i<100;i++){try{if((await fetch(origin+'/healthz')).ok)break}catch{}await new Promise(r=>setTimeout(r,100))}
   await api('/api/quotes',{text:Array.from({length:61},(_,i)=>'Citation test '+String(i).padStart(3,'0')).join('\n')});
-  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(new URL(r.url()).pathname));page.on('dialog',d=>d.accept());
+  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(new URL(r.url()).pathname));onDialog(page,d=>d.accept());
   await page.goto(origin);await page.locator('.sw-overview').waitFor();assert.equal(await page.locator('.block-asset-grid img').count(),0);assert(!requests.includes('/api/quotes'));assert(!requests.includes('/api/storage'));assert(!requests.includes('/api/youtube'));
   const section=async id=>{await page.locator(`[data-settings-section=${id}]`).click()};
   await page.locator('[data-tab=settings]').click();await page.locator('.settings-card').first().waitFor();assert.equal(await page.locator('.settings-card').count(),7);assert(!requests.includes('/api/quotes'));assert(!requests.includes('/api/storage'));assert(!requests.includes('/api/youtube'));
