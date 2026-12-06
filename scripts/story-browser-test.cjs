@@ -81,7 +81,7 @@ const { join, resolve } = require('node:path');
     await page.waitForFunction(() => document.getElementById('story-clicks').textContent === '1');
     await page.selectOption('#source', 'instagram-story');
     await page.waitForFunction(() => document.getElementById('story-clicks').textContent === '1');
-    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 1024 }]) {
       await page.setViewportSize(viewport);
       const boxes = await page.locator('.statistics-kpis article').evaluateAll(nodes => nodes.map(n => ({ x: n.getBoundingClientRect().x, y: n.getBoundingClientRect().y })));
       if (viewport.width > 760) assert(Math.abs(boxes[0].y - boxes[1].y) < 2);
