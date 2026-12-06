@@ -1,5 +1,18 @@
 # Changelog
 
+## V1.5.0
+
+### ✨ Nouveautés
+
+- replace native confirm/alert/prompt with StudioDialog
+- drop the smartphone layout and unify view headers
+
+### 🔧 Améliorations
+
+- refactor(admin): remove unused CSS rules
+- test(admin): the shortcut preview is always visible on tablets
+- test(admin): align browser tests with the tablet-only back office and renamed labels
+
 ## V1.4.19
 
 ### 🔧 Améliorations
