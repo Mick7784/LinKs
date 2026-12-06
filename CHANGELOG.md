@@ -1,5 +1,21 @@
 # Changelog
 
+## V1.4.19
+
+### 🔧 Améliorations
+
+- test(amazon): use a relative date in the statistics browser test
+- chore(quality): add ruff and eslint, shard CI tests, extract auth_limits, refresh README
+- chore(ops): add Dependabot and CodeQL, tune gzip, complete .env.example
+
+### 🐛 Corrections
+
+- fair login rate limiting, Docker secrets, least-privilege CI, pinned images
+
+### ⚡ Performance
+
+- shrink the official brand image from 1.7 MB to 258 KB
+
 ## V1.4.18
 
 ### Affiliation Amazon
