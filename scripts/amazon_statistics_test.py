@@ -1,4 +1,4 @@
-import unittest,sqlite3,copy,json,hashlib
+import unittest,sqlite3,json,hashlib
 import affiliation as a
 import amazon_affiliation as amazon
 

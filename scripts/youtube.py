@@ -1,6 +1,6 @@
 """Public YouTube metadata only. Secrets never enter API responses or cache files."""
 import hashlib,json,os,re,threading,time
-from datetime import datetime,timezone
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlencode,urlsplit
 from urllib.request import urlopen

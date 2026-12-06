@@ -1,5 +1,5 @@
 from images_test import raster
-import base64, contextlib, importlib.util, io, json, os, sqlite3, tempfile, threading, unittest
+import contextlib, importlib.util, io, json, os, tempfile, threading, unittest
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError

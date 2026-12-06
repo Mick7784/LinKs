@@ -8,7 +8,6 @@ import re
 import time
 import uuid
 import filecmp
-from pathlib import Path
 
 NAME = re.compile(r'[a-f0-9-]{36}\.(png|jpg|webp|gif)')
 ASSET_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')

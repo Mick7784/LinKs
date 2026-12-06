@@ -1,5 +1,5 @@
 """Instance configuration and admin authentication; no production defaults."""
-import base64, hashlib, hmac, json, os, re, secrets, time
+import hashlib, hmac, json, os, re, secrets, time
 import storage
 from pathlib import Path
 from http.cookies import SimpleCookie
@@ -45,7 +45,7 @@ def site_url(value,allow_empty=False):
     if allow_empty and value=='':return ''
     if not isinstance(value,str) or len(value)>2048:raise ValueError('Adresse publique invalide.')
     p=urlsplit(value)
-    try:port=p.port
+    try:p.port  # reading the port validates it
     except ValueError:raise ValueError('Adresse publique invalide.')
     if p.scheme not in {'http','https'} or not p.hostname or p.username or p.password or p.query or p.fragment or p.path not in {'','/'}:raise ValueError('Adresse publique : origine HTTP(S), sans chemin ni paramètres.')
     return value.rstrip('/')

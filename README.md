@@ -93,6 +93,10 @@ Les instructions générales se trouvent dans [la documentation d’installation
 
 Les installations historiques conservent leur mode externe lors de la migration.
 
+### Sécurité de l'installation
+
+- **Limitation des connexions :** 20 échecs par adresse et par période de 5 minutes. Derrière un reverse proxy, renseignez `TRUSTED_PROXIES` (IP ou CIDR séparés par des virgules) pour que l'adresse réelle du visiteur, transmise par `X-Forwarded-For`, soit utilisée ; sinon tous les visiteurs partagent celle du proxy.
+- **Identifiants de portails (Domadoo, Amazon) :** utilisez de préférence des secrets Docker. Copiez `compose.secrets.yaml.example` en `compose.secrets.yaml`, placez chaque valeur dans `secrets/<nom>.txt`, puis démarrez avec `docker compose -f compose.yaml -f compose.secrets.yaml up -d`. Les variables `NOM_FILE` sont lues au démarrage et n'apparaissent pas dans `docker inspect`.
 ## Personnalisation
 
 Les informations de l’assistant restent modifiables depuis le back office : identité, logo, avatar, copyright, adresse publique, fuseau et statistiques. Liens, réseaux, campagnes et citations utilisent leurs éditeurs existants.
@@ -131,19 +135,6 @@ Les push et PR lancent les validations sans incrément ni publication. Une produ
 
 Les notes manuelles des jalons se trouvent dans **docs/releases/Vx.xxx.md** ; sinon une base structurée est générée depuis les titres des commits (feat, theme, fix, perf…). Les notes et **CHANGELOG.md** proviennent du même texte. Le commit de réservation porte [skip ci] et ne déclenche pas de nouvelle publication. Une release n’est complète qu’après vérification de l’identité des manifests Docker version/latest et de la GitHub Release. Le redémarrage de votre instance reste une opération de déploiement distincte.
 
-## Dernières mises à jour
-
-Les mises à jour intégrées à V1.201 comprennent :
-
-- Back office sobre dans l’esprit d’un dashboard SaaS, avec le K officiel et des logos adaptés aux thèmes clair/sombre.
-- Dashboard analytics : barres quotidiennes rapprochées et animées, lecture des valeurs, tooltips et donut des sources.
-- Présentation uniforme des Stories et codes copiés, avec conservation des données et calculs existants.
-- Logo de l’administration ouvrant le dépôt GitHub du projet.
-- Fond de carte Amazon rétabli et traitement de son icône dédié.
-- Aperçu des liens corrigé, images de profil visibles et séparation des formulaires lien/campagne.
-
-Ces changements concernent principalement l’administration. Ils n’imposent pas l’identité LinKs à la page publique de l’utilisateur.
-
 ## Mise à jour et sauvegarde
 
 ### Fichiers personnels et corbeille (V1.302)
@@ -160,31 +151,9 @@ La suppression des catégories de liens suivis retire réellement l'ancienne col
 
 ## Historique des versions
 
-### V1.201 — correctifs et améliorations de présentation
+Le détail de chaque version se trouve dans [CHANGELOG.md](CHANGELOG.md) et dans les notes de [docs/releases](docs/releases).
 
-Fond Amazon, aperçu fidèle, remplacement/retrait des images de profil, formulaires lien/campagne distincts, thèmes et dashboard analytics améliorés. Image disponible via `latest`, sans nouvelle release numérotée pour les mises à jour de présentation.
-
-### V1.2 — refonte du back office
-
-Navigation et formulaires simplifiés, identité LinKs by DomotiK et fiabilisation de la copie des codes promo.
-
-### V1.1 — 2 octobre 2026
-
-Installation générique avec assistant sécurisé, authentification locale facultative pour les instances historiques, configuration persistante et migration conservant le mode externe. Sauvegarde/restauration compatible incluant citations, assets et historique des codes copiés. Cartes d’offres, dashboard, éditeur de campagnes, citations et pictogramme Amazon conservés. Licence MIT.
-
-### V1.046 — 2 octobre 2026
-
-Cartes d’offres immersives, titre public et code promo dans l’éditeur, aperçu de campagne, gestion des citations et version persistante affichée dans le footer.
-
-## Licence
-
-Links est distribué sous [licence MIT](LICENSE). Utilisation, modification et redistribution sont autorisées selon les termes de cette licence.
-
-## Origine
-
-LinKs a été créé initialement pour DomotiK Studio. Cette origine ne conditionne pas la configuration d’une nouvelle installation.
-
-### Configuration YouTube
+## Configuration YouTube
 
 Dans Paramètres → YouTube, renseignez une chaîne (identifiant UC…, @nom ou URL) et une clé YouTube Data API v3, puis testez la connexion. LinKs lit les vidéos publiques depuis la playlist d’uploads, ignore les publications privées et futures, et met les résultats en cache pendant cinq minutes. La clé reste côté serveur ; `YOUTUBE_API_KEY` permet aussi une configuration serveur prioritaire. La clé saisie est conservée dans le volume persistant, hors sauvegarde JSON : renseignez-la de nouveau lors d’un transfert vers une autre installation.
 
@@ -194,3 +163,15 @@ Le module financier et la première connexion Domadoo sont décrits dans le
 [guide Affiliation](docs/affiliation.md). La collecte quotidienne est désactivée
 par défaut. La mise à jour conserve le volume `/data` ; voir les ajustements
 Compose (`init: true`, tmpfs `/tmp` de 512 Mo) avant le prochain déploiement.
+
+## Développement
+
+- Python : `python -m pip install -r requirements-test.txt ruff` puis `ruff check .` ; JavaScript : `npm ci` puis `npx eslint .`. Seules les erreurs de correction sont contrôlées.
+- Les tests sont listés dans `scripts/ci-tests.list` et exécutés en quatre lots parallèles par la CI (`bash scripts/ci-tests.sh <lot> 4`). `python scripts/check-test-list.py` vérifie qu'aucun fichier de test n'est oublié.
+## Licence
+
+Links est distribué sous [licence MIT](LICENSE). Utilisation, modification et redistribution sont autorisées selon les termes de cette licence.
+
+## Origine
+
+LinKs a été créé initialement pour DomotiK Studio. Cette origine ne conditionne pas la configuration d’une nouvelle installation.

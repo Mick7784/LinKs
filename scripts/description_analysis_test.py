@@ -1,5 +1,4 @@
 """Local analysis contracts with the supplied SMLIGHT text; outbound IO forbidden."""
-import copy
 import json
 import socket
 import unittest

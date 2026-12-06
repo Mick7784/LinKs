@@ -1,4 +1,4 @@
-import copy,sqlite3,unittest
+import sqlite3,unittest
 import affiliation as a
 import amazon_affiliation as amazon
 

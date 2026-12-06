@@ -6,8 +6,6 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 from analytics_test import AnalyticsTests
-import affiliate_partners
-import tracked_links
 
 
 class PulseManagerTests(unittest.TestCase):

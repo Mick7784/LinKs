@@ -1,5 +1,5 @@
 from images_test import raster
-import base64, importlib.util, json, os, sqlite3, tempfile, unittest, uuid
+import importlib.util, json, os, tempfile, unittest, uuid
 from pathlib import Path
 from unittest.mock import patch
 import themes

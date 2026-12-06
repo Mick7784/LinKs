@@ -1,5 +1,5 @@
 """Small SQLite content manager and aggregate analytics service."""
-import base64, binascii, copy, ipaddress, json, mimetypes, os, re, secrets, sqlite3, threading, uuid, sys, time, shutil
+import base64, binascii, copy, json, mimetypes, os, re, secrets, sqlite3, threading, uuid, sys, time, shutil
 from contextlib import contextmanager, closing
 from functools import wraps
 from datetime import date, datetime, timedelta, timezone
@@ -23,6 +23,8 @@ import affiliation
 import short_urls
 import url_inspection
 import pulse_manager
+import auth_limits
+from auth_limits import client_ip, trusted_proxy_networks  # noqa: F401
 from urllib.request import urlopen
 
 ROOT=Path(__file__).resolve().parent
@@ -36,9 +38,9 @@ CAMPAIGN_WAKE=threading.Event()
 CAMPAIGN_POLL_SECONDS=30
 PARIS=ZoneInfo("UTC")
 DATA_DIR=Path(DB).parent
-STATIC=ROOT/"site" if (ROOT/"site").exists() else Path("/usr/share/nginx/html")
 AUTH_ATTEMPTS=[]
 AUTH_LOCK=threading.Lock()
+STATIC=ROOT/"site" if (ROOT/"site").exists() else Path("/usr/share/nginx/html")
 
 def after_transactions(method):
     """Flush one response only after all handler transaction contexts have exited."""
@@ -59,45 +61,8 @@ def after_transactions(method):
             self.send(*response)
     return run
 
-def auth_attempt_allowed(path,client):
-    bucket='login' if path=='/api/auth/login' else 'setup'
-    with AUTH_LOCK:
-        now=time.monotonic()
-        AUTH_ATTEMPTS[:]=[x for x in AUTH_ATTEMPTS if x[0]>now-300]
-        group=[x for x in AUTH_ATTEMPTS if x[1]==bucket]
-        if len(group)>=200 or sum(x[2]==client for x in group)>=20:return False
-        AUTH_ATTEMPTS.append((now,bucket,client))
-    return True
-
-def auth_attempt_cleared(path,client):
-    """Forget the latest attempt of a client once it succeeded: only failures count."""
-    bucket='login' if path=='/api/auth/login' else 'setup'
-    with AUTH_LOCK:
-        for index in range(len(AUTH_ATTEMPTS)-1,-1,-1):
-            if AUTH_ATTEMPTS[index][1]==bucket and AUTH_ATTEMPTS[index][2]==client:
-                del AUTH_ATTEMPTS[index];break
-
-def trusted_proxy_networks():
-    """Reverse proxies allowed to report the real visitor address (TRUSTED_PROXIES, comma-separated IPs or CIDRs)."""
-    networks=[]
-    for item in os.environ.get('TRUSTED_PROXIES','').split(','):
-        try:networks.append(ipaddress.ip_network(item.strip(),strict=False))
-        except ValueError:pass
-    return networks
-
-def client_ip(peer,forwarded=''):
-    """Visitor address for rate limiting. X-Forwarded-For is only read when the direct peer is a trusted proxy."""
-    networks=trusted_proxy_networks()
-    def trusted(value):
-        try:address=ipaddress.ip_address(value)
-        except ValueError:return False
-        return any(address in network for network in networks)
-    if not networks or not trusted(peer):return peer
-    for hop in reversed([x.strip() for x in (forwarded or '').split(',') if x.strip()]):
-        try:ipaddress.ip_address(hop)
-        except ValueError:return peer
-        if not trusted(hop):return hop
-    return peer
+def auth_attempt_allowed(path,client):return auth_limits.attempt_allowed(AUTH_ATTEMPTS,AUTH_LOCK,path,client)
+def auth_attempt_cleared(path,client):return auth_limits.attempt_cleared(AUTH_ATTEMPTS,AUTH_LOCK,path,client)
 TYPES={"classic","promo","featured"}; ICONS={"youtube","instagram","tiktok","discord","mail","website","cart","home","amazon","facebook","x","linkedin","github","threads","twitch","telegram","whatsapp","pinterest","reddit","snapchat","network","contact","link"}
 BADGES={"","Promo","Nouveau","Partenaire","Bon plan"}
 ICONS.update({'phone','video','podcast','blog','download','calendar','location','homeassistant','email','tag'})
@@ -730,7 +695,7 @@ def promotion_interval(item,now):
     start=instant(item["start_at"]) or now;end=instant(item["end_at"])
     return max(start,now).timestamp(),end.timestamp() if end else float("inf")
 def promotion_snapshot(row,now):
-    start=instant(row["start_at"]);end=instant(row["end_at"])
+    start=instant(row["start_at"])
     age=max(0,(now-(start or datetime.fromisoformat(row["created_at"].replace("Z","+00:00")))).days) if status_of(row,now)=="Actif" else None
     return {"id":row["id"],"internal_name":row["internal_name"],"status":status_of(row,now),"start_at":row["start_at"],"end_at":row["end_at"],"active_days":age}
 def concurrency(existing,start,end):

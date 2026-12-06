@@ -142,7 +142,6 @@ def edit(doc,op,url,mapping):
         if lo<=start<hi:return False
         patch(doc,start,min(len(doc['text']),end+1),'')
     a,sub,start,end,point=location(doc,op)
-    destination=op.get('destination')
     known=set(op.get('equivalent_urls',[]))|{url}
     if any(u['url'] in known for u in analysis.urls(doc['text'][start:end])):return False
     if op['kind']=='add' and any(u['url'] in op.get('product_urls',[]) for u in analysis.urls(doc['text'][start:end])):raise ValueError('Ce produit possède déjà un lien chez ce marchand. Choisissez explicitement l’URL à remplacer.')

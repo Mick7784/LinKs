@@ -1,5 +1,4 @@
 import unittest,tempfile,os,json
-from pathlib import Path
 from unittest.mock import patch
 import youtube
 class YouTubeTests(unittest.TestCase):

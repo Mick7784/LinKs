@@ -53,127 +53,49 @@ jobs:
         env:
           LINKS_CHECK_ARCHITECTURES: arm64
         run: bash scripts/check-images.sh "$(cat VERSION)" "$GITHUB_SHA"
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Python lint (ruff)
+        run: |
+          python3 -m pip install ruff==0.17.6
+          python3 -m ruff check .
+      - name: JavaScript lint (eslint)
+        run: |
+          npm ci --ignore-scripts
+          npx eslint .
+      - name: Every test file is run by the pipeline
+        run: python3 scripts/check-test-list.py
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Story journey on desktop and mobile
+      - name: Install test tooling
         shell: bash
         run: |
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/story-browser" "playwright@$(node -p 'require("./package.json").dependencies["playwright-core"]')"
           "$RUNNER_TEMP/story-browser/node_modules/.bin/playwright" install --with-deps chromium
           python3 -m pip install -r requirements-test.txt
-          python3 scripts/descriptions_test.py
-          python3 scripts/description_analysis_test.py
-          python3 scripts/description_search_test.py
-          python3 scripts/description_workflow_test.py
-          node --test scripts/uuid.test.cjs scripts/description-editor-loading.test.cjs
-          node --test scripts/description-sections.test.cjs
-          node --test scripts/description-analysis.test.cjs
-          node --test scripts/description-search.test.cjs
-          node --test scripts/description-workflow.test.cjs
-          python3 scripts/storage_test.py
-          python3 scripts/images_test.py
-          python3 scripts/analytics_test.py
-          python3 scripts/statistics_workspace_test.py
-          node --test scripts/statistics-workspace.test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/statistics-workspace-browser-test.cjs
-          node --test scripts/amazon-auth.test.mjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/amazon-mfa-browser-test.mjs
-          python3 scripts/affiliation_test.py
-          python3 scripts/affiliation_overview_test.py
-          node --test scripts/amazon-status.test.mjs
           npm ci --ignore-scripts
           node node_modules/playwright-core/cli.js install --with-deps firefox
-          python3 scripts/amazon_affiliation_test.py
-          python3 scripts/amazon_real_format_test.py
-          python3 scripts/amazon_report_views_test.py
-          python3 scripts/amazon_statistics_test.py
-          python3 scripts/amazon_zip_test.py
-          python3 -m unittest discover -s scripts -p amazon_automatic_test.py
-          python3 scripts/amazon_archives_test.py
-          python3 -m unittest discover -s scripts -p global_audit_test.py
-          node --test scripts/affiliation-loading.test.cjs
-          python3 scripts/amazon_collection_test.py
-          CHROMIUM_PATH=$(NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node -e 'console.log(require("playwright").chromium.executablePath())') node --test scripts/amazon-collector.test.mjs scripts/amazon-portal.test.mjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/amazon-statistics-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/amazon-affiliation-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/amazon-zip-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/affiliation-overview-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/amazon-collection-browser-test.cjs
-          CHROMIUM_PATH=$(NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node -e 'console.log(require("playwright").chromium.executablePath())') node --test scripts/domadoo.test.mjs
-          CHROMIUM_PATH=$(NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node -e 'console.log(require("playwright").chromium.executablePath())') node --test scripts/affiliation-login.test.mjs
-          CHROMIUM_PATH=$(NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node -e 'console.log(require("playwright").chromium.executablePath())') node scripts/affiliation-browser-test.cjs
-          python3 scripts/page_layout_test.py
-          python3 scripts/campaign_selection_test.py
-          python3 scripts/campaign_lifecycle_test.py
-          python3 scripts/campaign_visual_test.py
-          python3 scripts/pulse_today_test.py
-          python3 scripts/pulse_bridge_test.py
-          python3 scripts/pulse_manager_test.py
-          python3 scripts/links_pulse_integration_test.py
-          python3 scripts/affiliate_partners_test.py
-          python3 scripts/campaign_affiliation_test.py
-          python3 scripts/tracked_duplicates_test.py
-          python3 scripts/url_inspection_test.py
-          python3 scripts/title_quality_test.py
-          python3 scripts/title_fetch_regression_test.py
-          python3 scripts/tracked_title_preview_test.py
-          python3 scripts/tracked_title_batch_test.py
-          python3 scripts/tracked_batch_test.py
-          python3 scripts/tracked_copy_test.py
-          python3 scripts/platform_sources_test.py
-          python3 scripts/conservation_test.py
-          python3 scripts/tracked_categories_migration_test.py
-          python3 scripts/tracked_backup_compatibility_test.py
-          python3 scripts/tracked_category_schema_test.py
-          python3 scripts/instance_test.py
-          python3 scripts/release_version_test.py
-          python3 scripts/youtube_test.py
-          python3 scripts/themes_test.py
-          python3 scripts/release_notes_test.py
-          node --test scripts/metrics.test.cjs scripts/dates.test.cjs scripts/video-api.test.mjs scripts/calendar.test.cjs scripts/collection.test.cjs scripts/statistics-charts.test.cjs scripts/partner-report.test.cjs scripts/source-platforms.test.cjs scripts/daily-report.test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/statistics-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/ergonomics-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/admin-workspace-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/instance-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/story-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/admin-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/admin-ui-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/page-editor-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/descriptions-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/descriptions-editor-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/descriptions-analysis-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/descriptions-search-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/descriptions-workflow-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/tracked-library-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/tracked-title-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/tracked-titles-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/tracked-batch-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/tracked-copy-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/tracked-backup-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/affiliate-partners-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/affiliate-detection-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/campaign-affiliation-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/tracked-duplicates-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/platform-sources-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/calendar-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/campaign-management-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/settings-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/targeted-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/public-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/appearance-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/shortcuts-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/audit-fixes-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/optimization-browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/story-browser/node_modules" node scripts/conservation-browser-test.cjs
+      - name: Run test shard ${{ matrix.shard }} of 4
+        shell: bash
+        run: bash scripts/ci-tests.sh ${{ matrix.shard }} 4
   docker:
-    needs: [arm-runtime, tests]
+    needs: [arm-runtime, tests, lint]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:

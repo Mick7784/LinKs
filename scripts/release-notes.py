@@ -1,6 +1,5 @@
 """Human-readable release notes and changelog share the same source."""
 import re, subprocess
-from pathlib import Path
 
 SECTIONS=[('feat','✨ Nouveautés'),('ui','🎨 Interface'),('theme','🎨 Thèmes / Apparence'),('improve','🔧 Améliorations'),('fix','🐛 Corrections'),('perf','⚡ Performance'),('tech','⚙️ Technique'),('update','⬆️ Mise à jour'),('breaking','⚠️ Compatibilité / Breaking changes')]
 

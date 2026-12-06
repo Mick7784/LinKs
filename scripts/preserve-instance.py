@@ -2,7 +2,6 @@
 import argparse, ast, json, os, shutil, sqlite3
 from contextlib import closing
 from pathlib import Path
-from urllib.parse import urlsplit
 
 def preserve(root,data_dir):
     root=Path(root);data=Path(data_dir);data.mkdir(parents=True,exist_ok=True)

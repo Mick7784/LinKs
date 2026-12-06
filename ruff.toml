@@ -1,0 +1,10 @@
+﻿target-version = "py312"
+extend-exclude = ["node_modules"]
+
+[lint]
+# Error-level checks only (syntax errors, undefined names, unused imports/variables).
+# The existing compact style is deliberately not enforced.
+select = ["E9", "F"]
+
+[lint.per-file-ignores]
+"scripts/*_test.py" = ["F841"]
