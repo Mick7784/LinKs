@@ -161,7 +161,7 @@ function prepareClipboard(){
  }};
 }
 async function copyTracked(row,sourceId){
- const selected=sourceId||document.getElementById("source-"+row.id)?.value;if(!selected){say("Ajoute d’abord une source de publication.",true);return}
+ const selected=sourceId||document.getElementById("source-"+row.id)?.value;if(!selected){say("Ajoutez d’abord une source de publication.",true);return}
  const clipboard=prepareClipboard();
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
  let health={status:'unknown'};
@@ -171,14 +171,14 @@ async function copyTracked(row,sourceId){
    method:'POST',body:'{}',signal:controller.signal
   })}catch{}finally{clearTimeout(timeout)}
   const broken=health?.status==='broken'&&[404,410].includes(health.http_status);
-  if(broken&&!confirm('Attention, lien HS ! Vérifie la destination.\n\nCopier quand même le lien LinKs ?')){
+  if(broken&&!confirm('Attention, lien HS ! Vérifiez la destination.\n\nCopier quand même le lien LinKs ?')){
    clipboard.cancel();say('Copie annulée.');return;
   }
   const response=await api('/api/tracked-links/'+row.id+'/token',{
    method:'POST',body:JSON.stringify({source_id:selected})
   });
   const link=response.url,copied=await clipboard.copy(link);
-  const warning=broken?'Attention, lien HS ! Vérifie la destination.':
+  const warning=broken?'Attention, lien HS ! Vérifiez la destination.':
    health?.status!=='valid'?'Vérification impossible : la destination n’a pas pu être confirmée.':'';
   if(copied)say((warning?warning+' ':'')+'Lien permanent copié · '+(state.sources.find(s=>s.id===selected)?.name||''),!!warning);
   else{

@@ -105,4 +105,3 @@ main:has(#descriptions.active [data-editor-host]){max-width:none}
  #descriptions .description-template-layout{grid-template-columns:minmax(400px,560px) 1038px}
  #descriptions .description-template-preview{position:static}
 }
-@media(max-width:600px){#descriptions .description-template-preview{padding:12px}#descriptions .description-fields{grid-template-columns:minmax(0,1fr)}#descriptions .description-toolbar select{min-width:0}}

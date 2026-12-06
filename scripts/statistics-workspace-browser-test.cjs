@@ -111,7 +111,7 @@ const {spawn,execFileSync}=require('node:child_process'),{mkdtempSync,mkdirSync,
   await page.click('#sw-tab-visits');assert((await page.locator('.sw-detail-toolbar').textContent()).includes('Visites de la page'));
   await page.click('#sw-tab-campaigns');assert.equal(await page.locator('#sw-context .sw-donut-number').textContent(),'6');await shoot('statistiques-campagnes');
   await page.locator('#sw-tab-campaigns').focus();await page.keyboard.press('Home');assert.equal(await page.locator('#sw-tab-overview').getAttribute('aria-selected'),'true');
-  for(const [width,height] of [[1366,768],[1440,900],[390,844],[320,700]]){
+  for(const [width,height] of [[1366,768],[1440,900],[768,1024]]){
     await page.setViewportSize({width,height});await noOverflow();
     await page.waitForFunction(()=>{const node=document.querySelector('.sw-time-chart');return node.clientWidth===node.querySelector('svg').viewBox.baseVal.width;});
     const ticks=await page.locator('.sw-day-tick').evaluateAll(nodes=>nodes.map(n=>{
@@ -151,7 +151,7 @@ const {spawn,execFileSync}=require('node:child_process'),{mkdtempSync,mkdirSync,
   await page.locator('#sw-tab-copies').focus();await page.keyboard.press('Home');
   assert.equal(await page.locator('#sw-tab-overview').getAttribute('aria-selected'),'true');
   await page.keyboard.press('End');assert.equal(await page.locator('#sw-tab-copies').getAttribute('aria-selected'),'true');
-  await page.setViewportSize({width:320,height:700});await noOverflow();
+  await page.setViewportSize({width:768,height:700});await noOverflow();
   await page.locator('.sw-evolution > summary').click();await page.locator('.sw-time-chart svg').waitFor();
   await noOverflow();await shoot('statistiques-codes-promos-mobile');
   await page.click('#sw-tab-overview');await page.setViewportSize({width:1920,height:1080});await noOverflow(true);

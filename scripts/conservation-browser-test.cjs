@@ -35,14 +35,14 @@ const {readFileSync,mkdtempSync,rmSync,mkdirSync}=require('node:fs'),{join,resol
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/Content Security Policy|violates.*directive/.test(m.text()))csp.push(m.text())});
   await page.goto(admin);await page.locator('.sw-overview').waitFor();assert.equal(await page.locator('.sw-campaign').count(),0);
   assert.equal(await page.locator('.studio-eyebrow,.instance-context').count(),0);
-  for(const width of [1440,768,390,320]){await page.setViewportSize({width,height:1000});for(const theme of ['light','dark','system']){
+  for(const width of [1440,768]){await page.setViewportSize({width,height:1000});for(const theme of ['light','dark','system']){
    await page.selectOption('#theme-select',theme);await page.waitForTimeout(180);
    assert.equal(await page.locator('.theme-control').evaluate(n=>getComputedStyle(n).display),'flex');
    assert(await page.locator('#theme-icon svg').isVisible());
    const surfaces=await page.locator('.analytics-kpis article').evaluateAll(nodes=>nodes.map(n=>({background:getComputedStyle(n).backgroundImage,color:getComputedStyle(n).backgroundColor,border:getComputedStyle(n).borderBottomWidth})));
    assert(surfaces.every(x=>x.background==='none'&&x.color===surfaces[0].color&&x.border===surfaces[0].border),'KPI rest surfaces must match');
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Admin overflow '+width);
-   if(process.env.V1310_SCREENSHOTS&&[1440,390].includes(width)&&theme!=='system'){mkdirSync(process.env.V1310_SCREENSHOTS,{recursive:true});await page.screenshot({path:join(process.env.V1310_SCREENSHOTS,'admin-'+theme+'-'+width+'.png'),fullPage:true})}
+   if(process.env.V1310_SCREENSHOTS&&[1440,768].includes(width)&&theme!=='system'){mkdirSync(process.env.V1310_SCREENSHOTS,{recursive:true});await page.screenshot({path:join(process.env.V1310_SCREENSHOTS,'admin-'+theme+'-'+width+'.png'),fullPage:true})}
   }}
   await page.setViewportSize({width:1440,height:1000});await page.locator('[data-tab=tracked-links]').click();const trackedRow=page.locator(`#tracked-list [data-tracked-id="${tracked.id}"]`);await trackedRow.waitFor();
   await trackedRow.locator('[data-open-statistics=shared]').click();await page.locator('#statistics.active').waitFor();assert.equal(await page.locator('#sw-tab-links').getAttribute('aria-selected'),'true');await page.locator('#sw-results').waitFor();assert((await page.locator('#sw-results').textContent()).includes('Privé permanent'));await page.locator('.sw-evolution > summary').click();await page.locator('.sw-time-chart svg').waitFor();
@@ -53,7 +53,7 @@ const {readFileSync,mkdtempSync,rmSync,mkdirSync}=require('node:fs'),{join,resol
   const select=page.getByRole('combobox',{name:enumLabel,exact:true,includeHidden:true});await select.evaluate(n=>{n.closest('details').open=true});await select.selectOption({index:1});
   await page.goto(origin);await page.waitForSelector('.carousel-slide:nth-child(2)');
   const libraryImage=page.locator('.carousel-slide img').first();await libraryImage.evaluate(img=>img.complete?null:new Promise(r=>{img.onload=r;img.onerror=r}));assert(await libraryImage.evaluate(img=>img.naturalWidth>0),'Library image must resolve on the public campaign');
-  for(const width of [1440,390]){await page.setViewportSize({width,height:1000});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));if(process.env.V1310_SCREENSHOTS)await page.screenshot({path:join(process.env.V1310_SCREENSHOTS,'public-'+width+'.png'),fullPage:true})}
+  for(const width of [1440,768]){await page.setViewportSize({width,height:1000});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));if(process.env.V1310_SCREENSHOTS)await page.screenshot({path:join(process.env.V1310_SCREENSHOTS,'public-'+width+'.png'),fullPage:true})}
   await page.clock.install();await page.goto(origin);await page.waitForSelector('.carousel-slide:nth-child(2)');await page.locator('.offer-code').first().focus();
   await page.clock.runFor(20000);assert.equal(await page.locator('.carousel-slide').first().getAttribute('aria-hidden'),'false','Focus must keep the offer visible');
   assert.equal(await page.locator('.carousel-pause').count(),0,'Pause button is intentionally removed');

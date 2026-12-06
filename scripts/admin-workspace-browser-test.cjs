@@ -27,7 +27,7 @@ const {tmpdir}=require('node:os'),{join}=require('node:path');
   await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   await page.goto(origin);await page.locator('.sw-overview').waitFor();
   const navigate=async id=>{
-   if(await page.locator('#menu-toggle').isVisible())await page.locator('#menu-toggle').click();
+   
    await page.locator(`[data-tab="${id}"]`).click();await page.locator(`#${id}.active`).waitFor();
   };
   const fits=async label=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label);
@@ -37,24 +37,23 @@ const {tmpdir}=require('node:os'),{join}=require('node:path');
    await page.keyboard.press('Home');assert.equal(await page.evaluate(()=>document.activeElement.id),firstId);
   };
   const screenshots=process.env.ADMIN_WORKSPACE_SCREENSHOTS;if(screenshots)mkdirSync(screenshots,{recursive:true});
-  for(const width of [1440,1024,768,390,320])for(const theme of ['light','dark']){
+  for(const width of [1440,1024,768])for(const theme of ['light','dark']){
    await page.setViewportSize({width,height:1000});await page.selectOption('#theme-select',theme);
    for(const view of ['settings','appearance','descriptions','affiliation']){
-    await navigate(view);await page.locator(`#${view} .workspace-tabs`).first().waitFor({state:view==='settings'&&width<=760?'attached':'visible'});
+    await navigate(view);await page.locator(`#${view} .workspace-tabs`).first().waitFor({state:'visible'});
     if(view==='settings'){
-     if(width>760)assert(await page.locator('#settings-nav').evaluate(nav=>{
+     assert(await page.locator('#settings-nav').evaluate(nav=>{
       const buttons=[...nav.children];return buttons[0].getBoundingClientRect().top===buttons[1].getBoundingClientRect().top;
      }),'settings sections share a horizontal bar');
      for(const section of ['overview','general','integrations','statistics','security','quotes','sharing','storage','maintenance']){
-      if(width<=760)await page.selectOption('.settings-mobile-nav',section);else await page.locator(`[data-settings-section="${section}"]`).click();
+      await page.locator(`[data-settings-section="${section}"]`).click();
       const selected=page.locator('#settings-nav [aria-current="page"]');assert.equal(await selected.getAttribute('data-settings-section'),section);
       await fits(`${view}/${section} ${width} ${theme}`);
      }
-     if(width>760)await keyboard('#settings-nav','settings-section-maintenance','settings-section-overview');
+     await keyboard('#settings-nav','settings-section-maintenance','settings-section-overview');
      await page.evaluate(()=>LinksSettings.show('overview'));await page.locator('.settings-card').first().waitFor();
      await page.locator('.settings-card').first().focus();await page.keyboard.press('Enter');
-     assert.equal(await page.evaluate(()=>document.activeElement.id),width<=760?'':'settings-section-general');
-     if(width<=760)assert(await page.locator('.settings-mobile-nav').evaluate(select=>select===document.activeElement));
+     assert.equal(await page.evaluate(()=>document.activeElement.id),'settings-section-general');
      await page.evaluate(()=>LinksSettings.show('overview'));await page.locator('.settings-card').first().waitFor();
     }else if(view==='appearance'){
      for(const section of ['library','transfer','editor','campaigns','themes']){
@@ -91,7 +90,7 @@ const {tmpdir}=require('node:os'),{join}=require('node:path');
     await fits(`${view} ${width} ${theme}`);
     const style=await page.locator(`#${view} .workspace-tabs button`).first().evaluate(button=>({radius:getComputedStyle(button).borderRadius,size:getComputedStyle(button).fontSize}));
     assert.equal(style.radius,'9px');assert.equal(style.size,width<=650?'12px':'14px');
-    if(screenshots&&[1440,390].includes(width)){await page.mouse.move(0,0);await page.screenshot({path:join(screenshots,`${view}-${width}-${theme}.png`),fullPage:true,animations:'disabled'})}
+    if(screenshots&&[1440,768].includes(width)){await page.mouse.move(0,0);await page.screenshot({path:join(screenshots,`${view}-${width}-${theme}.png`),fullPage:true,animations:'disabled'})}
    }
    for(const view of ['campaigns','permanent-links','content','buttons','archives','tracked-links']){
     await navigate(view);await fits(`${view} ${width} ${theme}`);
@@ -102,7 +101,7 @@ const {tmpdir}=require('node:os'),{join}=require('node:path');
      assert(await page.locator(dialog).evaluate(node=>node.contains(document.activeElement)),'dialog receives focus');
      await page.keyboard.press('Escape');await page.locator(dialog).waitFor({state:'hidden'});
     }
-    if(screenshots&&[1440,390].includes(width)){await page.mouse.move(0,0);await page.screenshot({path:join(screenshots,`${view}-${width}-${theme}.png`),fullPage:true,animations:'disabled'})}
+    if(screenshots&&[1440,768].includes(width)){await page.mouse.move(0,0);await page.screenshot({path:join(screenshots,`${view}-${width}-${theme}.png`),fullPage:true,animations:'disabled'})}
    }
   }
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -121,14 +120,14 @@ const {tmpdir}=require('node:os'),{join}=require('node:path');
   await page.locator('#appearance-section-library').focus();await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'appearance-section-library');
   assert.deepEqual(await Promise.all(paths.map(read)),before,'navigation preserves public themes, published links, tracked tokens and statistics');
-  const touch=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),touchPage=await touch.newPage();
+  const touch=await browser.newContext({viewport:{width:820,height:1180},isMobile:true,hasTouch:true}),touchPage=await touch.newPage();
   await touch.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
-  await touchPage.goto(origin);await touchPage.locator('.sw-overview').waitFor();await touchPage.locator('#menu-toggle').click();await touchPage.locator('[data-tab="appearance"]').click();
+  await touchPage.goto(origin);await touchPage.locator('.sw-overview').waitFor();await touchPage.locator('[data-tab="appearance"]').click();
   await touchPage.locator('.appearance-tabs').waitFor();
   assert(await touchPage.locator('.appearance-tabs button').evaluateAll(buttons=>buttons.every(button=>button.getBoundingClientRect().height>=44)),'touch controls are at least 44px');
   await touch.close();
   assert.deepEqual(writes,[],'browsing does not write application data');assert.deepEqual(errors,[]);
-  console.log('PASS admin workspace: 10 modules, detailed sections and dialogs, 5 widths × 2 themes, keyboard/focus, touch, reduced motion, no data writes, public themes/links/history preserved');
+  console.log('PASS admin workspace: 10 modules, detailed sections and dialogs, 3 widths × 2 themes, keyboard/focus, touch, reduced motion, no data writes, public themes/links/history preserved');
  }finally{
   if(browser)await browser.close();
   if(server){server.kill();if(server.exitCode===null)await new Promise(resolve=>server.once('exit',resolve))}

@@ -51,7 +51,7 @@ const {join,resolve}=require('node:path');
     body:JSON.stringify({status:title?'ok':'unavailable',title,source:title?'open_graph':''})});
   });
   await page.goto(origin);await page.locator('.sw-overview').waitFor();
-  if(await page.locator('#menu-toggle').isVisible())await page.locator('#menu-toggle').click();
+  
   await page.locator('[data-tab="tracked-links"]').click();
   await page.locator('#tracked-links.active').waitFor();
   await page.locator('#tracked-open-batch').click();
@@ -100,7 +100,7 @@ const {join,resolve}=require('node:path');
   assert.equal(await page.locator('.tracked-batch-row input[type="checkbox"]:checked').count(),2);
   await domadoo.locator('input[type="text"]').fill('Sonoff ZBMINIR2');
 
-  for(const width of [1440,390,320]){
+  for(const width of [1440,768]){
    await page.setViewportSize({width,height:850});
    for(const theme of ['light','dark']){
     await page.selectOption('#theme-select',theme);

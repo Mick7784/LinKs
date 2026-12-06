@@ -37,12 +37,11 @@ assert.equal(await page.locator('#chart .time-line').count(),2);assert.equal(awa
 await page.locator('.statistics-daily-panel > summary').click();await page.locator('#public-daily-chart .daily-bar').first().waitFor();assert.equal(await page.locator('#chart .time-grid').count(),5);assert.equal(await page.locator('#public-daily-chart .daily-bar').count(),28);await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0)});
 const publicBefore=await fetch('http://127.0.0.1:3003/api/public-config').then(r=>r.json());
 const overflow=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
-const nav=async id=>{if(await page.locator('#menu-toggle').isVisible())await page.locator('#menu-toggle').click();await page.locator(`[data-tab="${id}"]`).click();await page.locator(`#${id}.active`).waitFor()};
-for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});for(const theme of ['light','dark']){
+const nav=async id=>{await page.locator(`[data-tab="${id}"]`).click();await page.locator(`#${id}.active`).waitFor()};
+for(const width of [1440,768]){await page.setViewportSize({width,height:1000});for(const theme of ['light','dark']){
  await page.selectOption('#theme-select',theme);
  for(const [id,label] of [['content','Page publique'],['campaigns','Campagnes'],['permanent-links','Liens permanents'],['tracked-links','Liens suivis']]){
-  await nav(id);assert.equal(await page.locator('.view.active').count(),1);assert.equal(await page.locator('.tabs [aria-current="page"]').textContent(),label);assert.equal(await page.locator('#menu-current').textContent(),label);await overflow();
-  if(width<=760)assert.equal(await page.locator('#menu-toggle').getAttribute('aria-expanded'),'false');
+  await nav(id);assert.equal(await page.locator('.view.active').count(),1);assert.equal(await page.locator('.tabs [aria-current="page"]').textContent(),label);await overflow();
  }
  assert.equal(await page.locator('#content .list-item,#content #promo-planning,#content #campaign-preview-form').count(),0);
  assert.equal(await page.locator('#campaigns-list .list-item[data-group="classic"]').count(),0);
@@ -64,8 +63,8 @@ if(process.env.UI_SCREENSHOTS){await page.waitForTimeout(650);await page.evaluat
 await page.selectOption('#theme-select','system');await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');await page.emulateMedia({colorScheme:'light'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await page.reload();assert.equal(await page.locator('#theme-select').inputValue(),'system');await page.locator('.sw-overview').waitFor();await page.click('#sw-tab-links');await mountLegacyStatistics(page);await page.locator('#chart svg').waitFor();
 for(const period of ['14','30','90','7']){await page.selectOption('#period',period);await page.evaluate(()=>loadStats());await page.locator('#chart svg').waitFor();}
 await page.selectOption('#source','instagram');await page.evaluate(()=>loadStats());assert.equal(await page.locator('#promo-copies').textContent(),'12');await page.selectOption('#source','');
-for(const width of [768,390,320]){await page.setViewportSize({width,height:844});assert.equal(await page.locator('#admin-version').isVisible(),width>760,'sidebar footer follows existing mobile visibility rules');for(const id of ['statistics','content','buttons','archives','settings']){await nav(id);await overflow();}await nav('statistics');}
-await page.setViewportSize({width:390,height:844});await page.selectOption('#theme-select','dark');await page.locator('#chart svg').waitFor();if(process.env.UI_SCREENSHOTS)await page.waitForTimeout(650);if(process.env.UI_SCREENSHOTS)await page.screenshot({path:join(process.env.UI_SCREENSHOTS,'links-mobile.png'),fullPage:true,animations:'disabled'});
+for(const width of [768]){await page.setViewportSize({width,height:844});assert.equal(await page.locator('#admin-version').isVisible(),true,'sidebar footer stays visible on tablets');for(const id of ['statistics','content','buttons','archives','settings']){await nav(id);await overflow();}await nav('statistics');}
+await page.setViewportSize({width:768,height:844});await page.selectOption('#theme-select','dark');await page.locator('#chart svg').waitFor();if(process.env.UI_SCREENSHOTS)await page.waitForTimeout(650);if(process.env.UI_SCREENSHOTS)await page.screenshot({path:join(process.env.UI_SCREENSHOTS,'links-mobile.png'),fullPage:true,animations:'disabled'});
 // Presentation-only API fixtures cover missing optional data and zero chronology.
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Paris'});
 let fixture={rows:[],stories:[],promo_code_copies:[],campaign_metrics:[]};
@@ -98,7 +97,7 @@ const trackedGeometry=await trackedRow.evaluate(row=>{
 assert(trackedGeometry.icon.left-trackedGeometry.button.left<20,'Tracked-link icon must start at the left edge, not float in the center');
 assert(trackedGeometry.arrow.left-trackedGeometry.label.right<40,'Tracked-link arrow must remain beside its label');
 assert(trackedGeometry.actions.left>=trackedGeometry.button.right-1,'Desktop tracked-link actions must remain in their own right-hand column');
-for(const width of [760,390,320]){
+for(const width of [768]){
  await page.setViewportSize({width,height:844});
  await overflow();
  assert(await trackedRow.locator('.tracked-item-actions select').evaluate(select=>{
@@ -115,5 +114,5 @@ await page.locator('#tracked-source-list input[value="Canal navigateur"]').waitF
 await page.locator('[data-close-sources]').first().click();
 assert(await trackedRow.locator('select option').filter({hasText:'Canal navigateur'}).count());
 await overflow();
-assert.deepEqual(errors,[]);console.log('PASS UI: desktop dark/light, system/persistence, five KPI, campaign metrics, periods/source filters, navigation at 768/390/320, public config unchanged');
+assert.deepEqual(errors,[]);console.log('PASS UI: desktop dark/light, system/persistence, five KPI, campaign metrics, periods/source filters, navigation at 1440/768, public config unchanged');
 }finally{if(browser)await browser.close();server.kill();await new Promise(r=>server.once('exit',r));rmSync(temp,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -80,7 +80,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   await page.locator('[data-overview-date="2026-10-05"]').click();
   for(const theme of ['dark','light']){
    await page.locator('#theme-select').selectOption(theme,{force:true});
-   for(const width of [1440,390]){
+   for(const width of [1440,768]){
     await page.setViewportSize({width,height:1100});await page.clock.runFor(350);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No horizontal document overflow');
     if(process.env.AFFILIATION_QA_DIR){mkdirSync(process.env.AFFILIATION_QA_DIR,{recursive:true});await page.screenshot({path:join(process.env.AFFILIATION_QA_DIR,`affiliation-${theme}-${width}.png`),fullPage:true,animations:'disabled'});}

@@ -11,7 +11,6 @@
 .aff-amazon-file>div{min-width:0}.aff-amazon-file h3{font-size:.95rem;overflow-wrap:anywhere;margin:0 0 .4rem}.aff-amazon-file p{margin:.4rem 0}.aff-amazon-file small{color:var(--muted)}
 .aff-amazon-file>button,.aff-amazon-file>.aff-badge{flex-shrink:0}
 .aff-amazon-details{margin:.8rem 0;min-width:0;overflow-wrap:anywhere}.aff-amazon-details summary{cursor:pointer;font-weight:600;padding:.6rem 0;line-height:1.5}.aff-amazon-details[open]>summary{margin-bottom:.7rem}.aff-amazon-details p,.aff-amazon-details li,.aff-amazon-note{font-size:.85rem;line-height:1.7;color:var(--muted)}
-@media(max-width:600px){#affiliation .aff-amazon-nav button{font-size:.78rem;padding:.7rem .3rem}.aff-amazon-file{align-items:stretch;flex-direction:column}.aff-amazon-file>button{align-self:flex-start}.aff-amazon-notice>button{width:100%}}
 #affiliation .aff-tabs[hidden]{display:none}
 #affiliation .aff-partner-tabs{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scroll-padding:1rem}
 .aff-partner-tabs button{flex:none;white-space:nowrap}
@@ -47,7 +46,6 @@
 .aff-overview-breakdown small{display:block;color:var(--muted);margin-top:.3rem}.aff-overview-breakdown span{overflow-wrap:anywhere}
 .aff-overview-dot{width:9px;height:9px;border-radius:50%}
 @media(max-width:900px){#affiliation .aff-overview-split{grid-template-columns:1fr}}
-@media(max-width:650px){#affiliation .aff-overview-kpis{grid-template-columns:1fr}.aff-overview-ring{width:110px;height:110px;flex-basis:110px}.aff-overview-distribution{gap:.7rem}}
 .aff-connection-diagnostic{border:1px solid var(--line);border-radius:8px;padding:.7rem;margin:.8rem 0;font-size:.8rem}.aff-connection-diagnostic summary{cursor:pointer}.aff-connection-diagnostic pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;font-size:.72rem;color:var(--muted)}
 #affiliation h1 .aff-badge{vertical-align:middle;font-size:.72rem;font-weight:600}
 .aff-eyebrow{font-size:.7rem;letter-spacing:.09em;color:var(--muted);margin-bottom:.35rem}
@@ -69,7 +67,6 @@
 .aff-checkbox{display:flex;gap:.6rem;align-items:center}.aff-checkbox input{width:auto}.aff-run-list{list-style:none;padding:0}.aff-run-list li{display:flex;gap:1rem;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:.7rem 0;font-size:.8rem}.aff-run-list small{flex:1;color:var(--muted);min-width:160px}
 #aff-dialog{width:min(1150px,95vw);max-height:94dvh;overflow:auto;padding:1.2rem}#aff-dialog form>label{display:grid;gap:.35rem;margin:.75rem 0}#aff-dialog .aff-login-image{display:block;max-width:100%;height:auto;border:1px solid var(--line);cursor:crosshair}#aff-login-location{font-family:monospace;font-size:.8rem;overflow-wrap:anywhere}
 @media(max-width:1100px){.aff-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.aff-grid{grid-template-columns:1fr}}
-@media(max-width:520px){.aff-kpis{gap:.5rem}.aff-card{padding:.8rem}.aff-tabs{gap:0}.aff-tabs button{font-size:.75rem;padding:.7rem .45rem}.aff-filters label{flex:1 1 120px}.aff-partner>.aff-badge{margin-left:43px}.aff-partner>button{margin-left:auto}.aff-chart svg{min-height:180px}.aff-donut{width:100px;flex-basis:100px}.aff-distribution{gap:.7rem}.aff-facts dd{font-size:.85rem}}
 
 #affiliation .panel h2{font-size:1.05rem;line-height:1.4}#affiliation .aff-chart svg{max-height:245px;font-size:14px}
 

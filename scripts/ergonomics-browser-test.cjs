@@ -20,7 +20,7 @@ const {tmpdir}=require('node:os'),{join,resolve}=require('node:path');
   await page.route('**/api/tracked-links/title-preview',route=>route.fulfill({json:{status:'ok',title:'Titre proposé'}}));
   await page.goto(origin);await page.locator('.sw-overview').waitFor();
   const publicBefore=await fetch('http://127.0.0.1:3003/api/public-config').then(r=>r.json());
-  const nav=async id=>{if(await page.locator('#menu-toggle').isVisible())await page.locator('#menu-toggle').click();await page.locator(`[data-tab="${id}"]`).click();await page.locator(`#${id}.active`).waitFor()};
+  const nav=async id=>{await page.locator(`[data-tab="${id}"]`).click();await page.locator(`#${id}.active`).waitFor()};
   assert.deepEqual(await page.locator('.nav-group').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))),['Analyser','Gérer les liens','Composer la page','Administrer']);
   await page.locator('.sw-actions > summary').click();await page.locator('.sw-actions [data-quick-create=tracked]').click();await page.locator('#tracked-dialog[open]').waitFor();assert.equal(await page.evaluate(()=>document.activeElement.name),'url');
   await page.locator('#tracked-form [name=url]').fill('https://example.com/new');await page.waitForFunction(()=>document.querySelector('#tracked-form [name=name]').value==='Titre proposé');
@@ -49,7 +49,7 @@ const {tmpdir}=require('node:os'),{join,resolve}=require('node:path');
   await page.selectOption('#period','14');await page.waitForFunction(()=>document.querySelector('#analysis-grid').getAttribute('aria-busy')==='false');
   const totals=await page.locator('.statistics-kpis strong').allTextContents();
   const directory=process.env.ERGONOMICS_SCREENSHOTS;if(directory)mkdirSync(directory,{recursive:true});
-  for(const width of [320,360,390,768,1024,1440]){
+  for(const width of [768,1024,1440]){
    await page.setViewportSize({width,height:1000});
    for(const theme of ['light','dark']){
     await page.selectOption('#theme-select',theme);
@@ -57,13 +57,12 @@ const {tmpdir}=require('node:os'),{join,resolve}=require('node:path');
      await nav(id);await page.waitForTimeout(80);
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${id} overflow ${width} ${theme}`);
      assert.equal(await page.locator('.tabs [aria-current=page]').getAttribute('data-tab'),id);
-     if(width<761&&['statistics','tracked-links','campaigns'].includes(id))assert.equal(await page.locator('.mobile-shortcuts [aria-current=page]').getAttribute('data-mobile-view'),id);
-     if(directory&&[390,1440].includes(width)&&['statistics','tracked-links','campaigns','content','settings'].includes(id))await page.screenshot({path:join(directory,`${id}-${width}-${theme}.png`),fullPage:true,animations:'disabled'});
+     if(directory&&[768,1440].includes(width)&&['statistics','tracked-links','campaigns','content','settings'].includes(id))await page.screenshot({path:join(directory,`${id}-${width}-${theme}.png`),fullPage:true,animations:'disabled'});
     }
    }
   }
-  await page.setViewportSize({width:360,height:800});await page.locator('[data-mobile-view=statistics]').click();assert(await page.locator('#statistics.active').isVisible());assert.deepEqual(await page.locator('.statistics-kpis strong').allTextContents(),totals);
-  await page.emulateMedia({reducedMotion:'reduce'});await page.locator('[data-mobile-view=tracked-links]').focus();await page.keyboard.press('Enter');assert(await page.locator('#tracked-links.active').isVisible());
+  await page.setViewportSize({width:768,height:800});await page.locator('[data-tab=statistics]').click();assert(await page.locator('#statistics.active').isVisible());assert.deepEqual(await page.locator('.statistics-kpis strong').allTextContents(),totals);
+  await page.emulateMedia({reducedMotion:'reduce'});await page.locator('[data-tab=tracked-links]').focus();await page.keyboard.press('Enter');assert(await page.locator('#tracked-links.active').isVisible());
   await page.selectOption('#theme-select','system');await page.reload();assert.equal(await page.locator('#theme-select').inputValue(),'system');
   assert.deepEqual(await fetch('http://127.0.0.1:3003/api/public-config').then(r=>r.json()),publicBefore,'navigation and tracked creation preserve public configuration');
   assert.deepEqual(errors,[]);console.log('PASS ergonomics: direct creation/copy, metric/day navigation, campaign sheet, partners, 6 widths × 2 themes × 10 views, public data unchanged');

@@ -67,7 +67,7 @@ const {mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join,
   await row.waitFor();await page.selectOption('#source-'+link.id,sources[0].id);
   const reset=async mode=>page.evaluate(mode=>{window.copyMode=mode;window.copies=[];window.copyAttempts=[]},mode);
   const copied=async expected=>page.waitForFunction(value=>window.copies.at(-1)===value,expected);
-  for(const width of [1440,390,320]){
+  for(const width of [1440,768]){
    await page.setViewportSize({width,height:900});
    for(const theme of ['light','dark']){
     await page.selectOption('#theme-select',theme);await reset('deferred');
@@ -91,7 +91,7 @@ const {mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join,
    await copy.click();await page.waitForFunction(()=>document.querySelector('#notice').textContent==='Copie annulée.');
    assert.equal(tokenCalls,previousTokens,'Cancelled broken link must not create a token');
    assert.deepEqual(await page.evaluate(()=>window.copies),[]);
-   assert(dialogs.at(-1).message.startsWith('Attention, lien HS ! Vérifie la destination.'));
+   assert(dialogs.at(-1).message.startsWith('Attention, lien HS ! Vérifiez la destination.'));
    approve=true;await reset('deferred');await copy.click();await copied(token.url);
   }
   verdict={status:'valid',http_status:200};

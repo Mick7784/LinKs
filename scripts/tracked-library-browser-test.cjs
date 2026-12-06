@@ -36,11 +36,11 @@ const {join,resolve}=require('node:path');
   page.on('request',request=>{if(['POST','PUT'].includes(request.method())&&/\/api\/tracked-links(?:\/[a-f0-9]{32})?$/.test(new URL(request.url()).pathname))writes.push(request.postDataJSON())});
   page.on('dialog',dialog=>dialog.accept());
   await page.goto(origin);await page.locator('.sw-overview').waitFor();
-  const nav=async id=>{if(await page.locator('#menu-toggle').isVisible())await page.locator('#menu-toggle').click();await page.locator(`[data-tab="${id}"]`).click();await page.locator(`#${id}.active`).waitFor()};
+  const nav=async id=>{await page.locator(`[data-tab="${id}"]`).click();await page.locator(`#${id}.active`).waitFor()};
   const checkEditor=async stage=>{
    assert.equal(await page.locator('#tracked-form [name="category"]').count(),0);
    assert.equal(await page.locator('#tracked-form [name="name"]').evaluate(input=>input.required&&input.maxLength===160),true);
-   for(const width of [1600,390]){await page.setViewportSize({width,height:900});for(const theme of ['light','dark']){
+   for(const width of [1600,768]){await page.setViewportSize({width,height:900});for(const theme of ['light','dark']){
     await page.selectOption('#theme-select',theme);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${stage} overflow at ${width}px`);
     assert(await page.locator('#tracked-dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth),`${stage} dialog overflow at ${width}px`);
@@ -87,7 +87,7 @@ const {join,resolve}=require('node:path');
   await page.keyboard.press('Tab');assert.equal(await page.locator('#tracked-form [type="submit"]').evaluate(button=>button===document.activeElement),true);
   await page.click('#tracked-form [type="submit"]');await page.locator('#tracked-dialog').waitFor({state:'hidden'});
   assert.equal(await page.locator('#tracked-list .tracked-item').count(),2);await page.fill('#tracked-search','Nouveau lien');assert.match(await page.locator('#tracked-list .tracked-item').textContent(),/Nouveau lien/);await page.fill('#tracked-search','');
-  for(const width of [1600,768,390,320]){await page.setViewportSize({width,height:900});for(const theme of ['light','dark']){await page.selectOption('#theme-select',theme);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Overflow at ${width}px`);if(process.env.UI_SCREENSHOTS&&(width===1600||width===390))await page.screenshot({path:join(process.env.UI_SCREENSHOTS,`library-${width}-${theme}.png`),fullPage:true,animations:'disabled'});}}
+  for(const width of [1600,768]){await page.setViewportSize({width,height:900});for(const theme of ['light','dark']){await page.selectOption('#theme-select',theme);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Overflow at ${width}px`);if(process.env.UI_SCREENSHOTS&&(width===1600||width===390))await page.screenshot({path:join(process.env.UI_SCREENSHOTS,`library-${width}-${theme}.png`),fullPage:true,animations:'disabled'});}}
   await nav('content');assert.equal(await page.locator('#content [data-action="new-tracked"],#content #tracked-list').count(),0);await nav('campaigns');assert(await page.locator('[data-action="new-campaign"]').isVisible());await page.locator('.share-picker select').first().waitFor();assert(await page.locator('.share-picker select').first().locator('option').filter({hasText:'Newsletter renommée'}).count());
   await nav('tracked-links');await row.waitFor();await row.locator('[data-open-statistics]').click();await page.locator('#statistics.active').waitFor();assert.equal(await page.inputValue('#sw-search'),'Lien historique');
   for(let i=0;i<20;i++)await api('/api/tracked-links',{name:'Pagination '+i,url:'https://example.com/'+i});

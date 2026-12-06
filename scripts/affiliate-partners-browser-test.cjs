@@ -16,7 +16,7 @@ const {mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join,
   const context=await browser.newContext({viewport:{width:1440,height:1000}});
   await context.route('https://redirect.example/**',route=>route.fulfill({body:'Vérification manuelle'}));
   const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());
-  const nav=async()=>{if(await page.locator('#menu-toggle').isVisible())await page.click('#menu-toggle');await page.click('[data-tab="tracked-links"]');await page.locator('#partner-list [data-partner-id]').first().waitFor()};
+  const nav=async()=>{await page.click('[data-tab="tracked-links"]');await page.locator('#partner-list [data-partner-id]').first().waitFor()};
   await page.goto(origin);await page.locator('.sw-overview').waitFor();await nav();
   const defaults=(await api('/api/affiliate-partners')).items;assert.equal(defaults.length,3);
   for(const row of defaults)assert(await page.locator(`[data-partner-id="${row.id}"]`).isVisible());
@@ -28,7 +28,7 @@ const {mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join,
   const finalUrl='https://redirect.example/CUSTOM?target=https://shop.example/produit%3Fx%3D1%23fiche';
   await page.waitForFunction(url=>document.getElementById('partner-preview-link').getAttribute('href')===url,finalUrl);
   const popupPromise=context.waitForEvent('page');await page.click('#partner-preview-link');const popup=await popupPromise;await popup.waitForLoadState();assert.equal(popup.url(),finalUrl);assert.equal(new URL(popup.url()).searchParams.get('target'),'https://shop.example/produit?x=1#fiche');assert.equal(new URL(popup.url()).hash,'');assert.equal(await popup.evaluate(()=>window.opener),null);await popup.close();
-  for(const width of [1440,390,320]){await page.setViewportSize({width,height:900});for(const theme of ['light','dark']){await page.selectOption('#theme-select',theme);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert(await page.locator('#partner-form [type="submit"]').isVisible());if(process.env.UI_SCREENSHOTS&&width!==320){await page.waitForTimeout(200);await page.screenshot({path:join(process.env.UI_SCREENSHOTS,`partners-${width}-${theme}.png`),fullPage:true});}}}
+  for(const width of [1440,768]){await page.setViewportSize({width,height:900});for(const theme of ['light','dark']){await page.selectOption('#theme-select',theme);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert(await page.locator('#partner-form [type="submit"]').isVisible());if(process.env.UI_SCREENSHOTS&&width!==320){await page.waitForTimeout(200);await page.screenshot({path:join(process.env.UI_SCREENSHOTS,`partners-${width}-${theme}.png`),fullPage:true});}}}
   await page.fill('#partner-form [name="template"]','javascript:alert(1)');await page.waitForFunction(()=>document.getElementById('partner-preview').textContent.includes('HTTP(S)'));assert(await page.locator('#partner-preview-link').isHidden());
   await page.fill('#partner-form [name="template"]','https://redirect.example/{code}?target={url}');await page.click('#partner-form [type="submit"]');await page.locator('#partner-dialog').waitFor({state:'hidden'});
   await page.reload();await page.locator('.sw-overview').waitFor();await nav();

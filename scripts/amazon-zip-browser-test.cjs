@@ -89,7 +89,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   const batchResult=await (await batchDone).json();assert.equal(batchResult.results.length,2);
   await page.locator('[data-aff=archives-reanalyze]').waitFor({state:'visible'});
   assert.equal((await api('overview?account='+account.id)).amazon[0].totals.commission_cents,5200);
-  await page.setViewportSize({width:390,height:900});
+  await page.setViewportSize({width:768,height:900});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Archive manager fits mobile');
   if(process.env.ARCHIVE_SCREENSHOT)await page.screenshot({path:process.env.ARCHIVE_SCREENSHOT,fullPage:true});
   await page.setViewportSize({width:1280,height:900});
@@ -112,7 +112,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   await page.getByText('Diagnostic et import manuel avancé',{exact:true}).click();await page.locator('#amz-manual').click();
   const refreshed=page.waitForResponse(r=>r.url().includes('/api/affiliation/overview?'));
   release();await refreshed;await page.locator('#amz-file').waitFor();
-  await page.setViewportSize({width:390,height:900});
+  await page.setViewportSize({width:768,height:900});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No mobile document overflow');
   assert.deepEqual(errors,[]);console.log('PASS Amazon ZIP: import, live statistics, duplicates, corrections, overlaps, diagnostics, download, ignore/reanalyze, batch, complementary ranking, mobile.');
  }finally{if(browser)await browser.close();if(server){server.kill();if(server.exitCode===null)await new Promise(r=>server.once('exit',r))}rmSync(temp,{recursive:true,force:true})}

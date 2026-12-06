@@ -13,7 +13,7 @@ const {spawn,execFileSync}=require('node:child_process'),{mkdtempSync,rmSync,mkd
   const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'}),page=await context.newPage(),errors=[],metrics=[];
   const mockVideo=async target=>target.route('**/latest-video.json',route=>route.fulfill({json:{title:'Une maison connectée qui vous ressemble',url:'https://www.youtube.com/watch?v=abcdefghijk',thumbnail:origin+'/preview/assets/link-community.webp',published:'2026-10-27T10:00:00Z'}}));
   await mockVideo(context);page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(new URL(r.url()).pathname==='/metrics')metrics.push(r.url())});
-  const nav=async id=>{if(await page.locator('#menu-toggle').isVisible())await page.locator('#menu-toggle').click();await page.locator(`[data-tab="${id}"]`).click()};
+  const nav=async id=>{await page.locator(`[data-tab="${id}"]`).click()};
   const ready=async()=>{await page.locator('#page-editor-status').filter({hasText:'Organisation enregistrée'}).waitFor();await page.frameLocator('#page-editor-frame').locator('.video-card').waitFor()};
   const frame=page.frameLocator('#page-editor-frame'),sectionOrder=()=>frame.locator('[data-layout-section]').evaluateAll(nodes=>nodes.map(n=>n.dataset.layoutSection)),linkOrder=()=>frame.locator('[data-layout-link]').evaluateAll(nodes=>nodes.map(n=>n.dataset.layoutLink));
   await page.goto(origin);await page.locator('.sw-overview').waitFor();await nav('content');await ready();
@@ -48,15 +48,15 @@ const {spawn,execFileSync}=require('node:child_process'),{mkdtempSync,rmSync,mkd
   assert.deepEqual(await publicPage.locator('#links .card').evaluateAll(nodes=>nodes.map(n=>n.dataset.metric.slice(6))),expectedLinks);
   await stop();await start();assert.deepEqual(await api('/api/page-layout'),saved,'Restart preserves both orders');
   await page.reload();await nav('content');await ready();assert.deepEqual(await sectionOrder(),expectedSections);assert.deepEqual(await linkOrder(),expectedLinks);
-  for(const width of [1440,390,320])for(const theme of ['light','dark']){
+  for(const width of [1440,768])for(const theme of ['light','dark']){
    await page.setViewportSize({width,height:1000});await page.selectOption('#theme-select',theme);
-   await page.locator(`[data-layout-device="${width>760?'desktop':'mobile'}"]`).click();
-   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Admin overflow');assert(await frame.locator('body').evaluate(n=>n.scrollWidth<=innerWidth),'Preview overflow');
-   if(process.env.LAYOUT_SCREENSHOTS&&width!==320){mkdirSync(process.env.LAYOUT_SCREENSHOTS,{recursive:true});await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0);document.getElementById('notice').textContent=''});await page.screenshot({path:join(process.env.LAYOUT_SCREENSHOTS,`page-editor-${width>760?'desktop':'mobile'}-${theme}.png`),fullPage:true,animations:'disabled'})}
+   for(const device of ['desktop','mobile']){await page.locator(`[data-layout-device="${device}"]`).click();
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Admin overflow');assert(await frame.locator('body').evaluate(n=>n.scrollWidth<=innerWidth),'Preview overflow');}
+   if(process.env.LAYOUT_SCREENSHOTS){mkdirSync(process.env.LAYOUT_SCREENSHOTS,{recursive:true});await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0);document.getElementById('notice').textContent=''});await page.screenshot({path:join(process.env.LAYOUT_SCREENSHOTS,`page-editor-${width}-${theme}.png`),fullPage:true,animations:'disabled'})}
   }
   // A touch gesture moves an entire section, and can still be cancelled.
-  const touch=await browser.newContext({hasTouch:true,isMobile:true,viewport:{width:390,height:1000},reducedMotion:'reduce'});await mockVideo(touch);
-  const mobile=await touch.newPage();await mobile.goto(origin);await mobile.locator('#menu-toggle').click();await mobile.locator('[data-tab=content]').click();await mobile.locator('#page-editor-status').filter({hasText:'Organisation enregistrée'}).waitFor();
+  const touch=await browser.newContext({hasTouch:true,isMobile:true,viewport:{width:820,height:1180},reducedMotion:'reduce'});await mockVideo(touch);
+  const mobile=await touch.newPage();await mobile.goto(origin);await mobile.locator('[data-tab=content]').click();await mobile.locator('#page-editor-status').filter({hasText:'Organisation enregistrée'}).waitFor();
   const mobileFrame=mobile.frameLocator('#page-editor-frame'),source=mobileFrame.locator('[data-layout-section]').nth(1).locator(':scope>.layout-controls [data-layout-action=drag]'),destination=mobileFrame.locator('[data-layout-section]').first().locator(':scope>.layout-controls');
   await source.scrollIntoViewIfNeeded();const a=await source.boundingBox(),b=await destination.boundingBox(),cdp=await touch.newCDPSession(mobile),x=a.x+a.width/2,y=a.y+a.height/2;
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=12;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+(b.y+2-y)*i/12}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});

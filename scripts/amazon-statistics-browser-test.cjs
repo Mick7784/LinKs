@@ -70,7 +70,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
   await page.getByRole('button',{name:'Voir les rapports',exact:true}).click();
   await page.getByRole('heading',{name:'Archives nécessitant une attention · 1',exact:true}).waitFor();
   assert(await page.getByText('Période absente du fichier.',{exact:true}).isVisible());
-  for(const width of [390,768,1440]){
+  for(const width of [768,1440]){
    await page.setViewportSize({width,height:960});
    await nav.getByRole('button',{name:'Connexion',exact:true}).click();
    await page.locator('[data-portal-state]').waitFor();
@@ -79,7 +79,7 @@ s.serve_forever()`],{cwd:__dirname,env:{...process.env,PYTHONIOENCODING:'utf-8',
    await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0)});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No document overflow at '+width);
    assert(await nav.getByRole('button',{name:'Connexion',exact:true}).isVisible());
-   if(process.env.AMAZON_UI_SHOTS&&width===390)await page.screenshot({path:join(process.env.AMAZON_UI_SHOTS,'amazon-rapports-mobile.png'),fullPage:true});
+   if(process.env.AMAZON_UI_SHOTS&&width===768)await page.screenshot({path:join(process.env.AMAZON_UI_SHOTS,'amazon-rapports-mobile.png'),fullPage:true});
    if(process.env.AMAZON_UI_SHOTS&&width===1440)await page.screenshot({path:join(process.env.AMAZON_UI_SHOTS,'amazon-rapports-desktop.png'),fullPage:true});
   }
   unavailable=true;await page.evaluate(()=>window.LinksAffiliation.load());

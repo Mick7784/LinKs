@@ -61,7 +61,7 @@ const {spawn,execFileSync}=require('node:child_process'),{mkdtempSync,rmSync}=re
    assert.match(await page.locator('#aff-login-challenge').textContent(),/Une connexion réussie sur votre ordinateur ne connecte pas LinKs/);
    assert.match(await page.locator('#aff-login-status').textContent(),/Session précédente reprise/);
    await page.locator('.aff-connection-diagnostic summary').click();assert.match(await page.locator('#aff-login-diagnostic').textContent(),/firefox/);
-   for(const theme of ['light','dark']){await page.locator('#theme-select').selectOption(theme,{force:true});for(const width of [1440,390]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Login diagnostic overflow');}}
+   for(const theme of ['light','dark']){await page.locator('#theme-select').selectOption(theme,{force:true});for(const width of [1440,768]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Login diagnostic overflow');}}
    await page.setViewportSize({width:1440,height:1000});
    await page.locator('#aff-dialog').evaluate(d=>[...d.querySelectorAll('[data-login-key]')].slice(0,3).forEach(b=>b.click()));
    await allInputs;assert.equal(maxInflight,1,'Screenshot polling and human inputs must be serialized');
@@ -82,7 +82,7 @@ const {spawn,execFileSync}=require('node:child_process'),{mkdtempSync,rmSync}=re
    await page.getByRole('button',{name:'Suivante',exact:true}).click();await page.getByText('42 ventes · page 2 / 3').waitFor();
    await page.locator('#aff-sales-table button[data-aff="history"]').first().click();await page.locator('#aff-dialog[open]').waitFor();await page.getByRole('button',{name:'Fermer',exact:true}).click();
    await page.getByRole('button',{name:'Paiements',exact:true}).click();await page.locator('#aff-payments tbody tr').first().waitFor();assert.equal(await page.locator('#aff-payments th').count(),4);
-   for(const theme of ['light','dark']){await page.locator('#theme-select').selectOption(theme);for(const width of [1440,390]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal page overflow');}}
+   for(const theme of ['light','dark']){await page.locator('#theme-select').selectOption(theme);for(const width of [1440,768]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal page overflow');}}
    if(process.env.AFFILIATION_QA_DIR){const {mkdirSync}=require('node:fs');mkdirSync(process.env.AFFILIATION_QA_DIR,{recursive:true});await page.getByRole('button',{name:'Vue d’ensemble',exact:true}).click();await page.locator('.aff-chart svg').waitFor();await page.screenshot({path:join(process.env.AFFILIATION_QA_DIR,'mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:join(process.env.AFFILIATION_QA_DIR,'desktop.png'),fullPage:true});}
    assert.deepEqual(errors,[]);console.log('Affiliation: empty/data states, partners, filters, pagination, revisions, payments, responsive and themes OK');
  }finally{await browser?.close();server.kill();await new Promise(r=>server.once('exit',r));rmSync(temp,{recursive:true,force:true})}

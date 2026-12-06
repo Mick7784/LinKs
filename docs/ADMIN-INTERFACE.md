@@ -60,7 +60,7 @@ un contexte plus récent a été demandé. Les états de chargement et d’erreu
 annoncent leur état et proposent une reprise adaptée.
 
 Les courbes se dessinent à l’ouverture, les points sélectionnés affichent une
-valeur et un repère pointillé, et les dates restent lisibles sur mobile.
+valeur et un repère pointillé, et les dates restent lisibles sur tablette.
 Les changements de sélection actualisent le contenu concerné. Les animations
 restent brèves et respectent le mouvement réduit.
 
@@ -78,7 +78,7 @@ et navigation existantes. Les interfaces spécialisées, dont l’éditeur de pa
 les imports et le planning, adaptent cette composition à leurs tâches.
 
 Chaque livraison vérifie les thèmes clair et sombre, le mouvement réduit,
-la navigation clavier, les états de données et les largeurs de bureau et mobiles.
+la navigation clavier, les états de données et les largeurs d’ordinateur et de tablette (768 px minimum : l’administration n’a pas de version smartphone).
 
 Les barres `.workspace-tabs` utilisent une navigation nommée, des boutons
 natifs et `aria-current="page"` pour indiquer la rubrique courante ;
@@ -87,6 +87,6 @@ le rôle ARIA `tab` : tous les boutons restent accessibles par Tab. Les flèches
 et Début/Fin déplacent uniquement le focus ; Entrée ou Espace active la rubrique.
 Statistiques conserve son composant d’onglets spécialisé.
 
-Le sélecteur mobile des neuf rubriques de Réglages et le défilement interne
-des partenaires d’Affiliation adaptent cette navigation au volume de rubriques.
+Le défilement interne des partenaires d’Affiliation adapte cette navigation
+au volume de rubriques.
 Les aperçus publics intégrés et le rendu YouTube gardent leurs propres styles.

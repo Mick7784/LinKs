@@ -63,7 +63,7 @@ const {join,resolve}=require('node:path');
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin);await page.locator('.sw-overview').waitFor();
-  if(await page.locator('#menu-toggle').isVisible())await page.locator('#menu-toggle').click();
+  
   await page.locator('[data-tab="tracked-links"]').click();
   await page.locator('#tracked-links.active').waitFor();
   assert.equal(await page.locator('#tracked-manage-sources').count(),1);
@@ -131,7 +131,7 @@ const {join,resolve}=require('node:path');
   assert.equal(await editorialRow.locator('input[type="checkbox"]').isChecked(),false);
   await editorialRow.locator('input[type="checkbox"]').check();
 
-  for(const width of [1440,390,320]){
+  for(const width of [1440,768]){
    await page.setViewportSize({width,height:850});
    for(const theme of ['light','dark']){
     await page.selectOption('#theme-select',theme);

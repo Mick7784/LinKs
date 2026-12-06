@@ -29,7 +29,7 @@ const {tmpdir}=require('node:os'),{join,resolve}=require('node:path');
   assert.equal(exported.version,3);assert(exported.tables.tracked_links.every(row=>!Object.hasOwn(row,'category')));
   assert.deepEqual(state(),before,'Downloading must not modify any database value');
   let scenario=0;
-  for(const width of [1440,390]){await page.setViewportSize({width,height:1000});for(const theme of ['light','dark']){
+  for(const width of [1440,768]){await page.setViewportSize({width,height:1000});for(const theme of ['light','dark']){
    await page.selectOption('#theme-select',theme);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Backup controls must fit the viewport');
    const payload=structuredClone(exported);payload.version=[3,3,2,1][scenario];

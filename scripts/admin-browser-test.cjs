@@ -22,7 +22,7 @@ const { join, resolve } = require('node:path');
   const beforePublic=await fetch('http://127.0.0.1:3003/api/public-config').then(r=>r.json());
   browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}: {})});
   const context=await browser.newContext({colorScheme:'light'});
-  const page=await context.newPage();const errors=[];const settingsSection=async(id)=>{if(await page.locator('.settings-mobile-nav').isVisible())await page.locator('.settings-mobile-nav').selectOption(id);else await page.locator(`[data-settings-section=${id}]`).click()};page.on('pageerror',e=>errors.push(e.message));
+  const page=await context.newPage();const errors=[];const settingsSection=async(id)=>{await page.locator(`[data-settings-section=${id}]`).click()};page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin);await page.waitForSelector('.sw-overview');
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
   await page.selectOption('#theme-select','dark');await page.reload();
@@ -35,9 +35,9 @@ const { join, resolve } = require('node:path');
   // A browser that refuses storage must still support theme selection.
   const noStorage=await browser.newContext();await noStorage.addInitScript(()=>{Storage.prototype.getItem=()=>{throw Error('blocked')};Storage.prototype.setItem=()=>{throw Error('blocked')}});
   const fallback=await noStorage.newPage();await fallback.goto(origin);await fallback.selectOption('#theme-select','dark');assert.equal(await fallback.locator('html').getAttribute('data-theme'),'dark');await noStorage.close();
-  const nav=async id=>{if(await page.locator('#menu-toggle').isVisible())await page.locator('#menu-toggle').click();await page.locator(`[data-tab="${id}"]`).click();await page.waitForSelector(`#${id}.active`);if(['campaigns','permanent-links'].includes(id))await page.waitForFunction(()=>document.querySelector('#campaigns-list')?.getAttribute('aria-busy')==='false')};
+  const nav=async id=>{await page.locator(`[data-tab="${id}"]`).click();await page.waitForSelector(`#${id}.active`);if(['campaigns','permanent-links'].includes(id))await page.waitForFunction(()=>document.querySelector('#campaigns-list')?.getAttribute('aria-busy')==='false')};
   const overflow=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Horizontal overflow');
-  for(const width of [1440,1024,768,390,320]){
+  for(const width of [1440,1024,768]){
    await page.setViewportSize({width,height:1000});
    for(const theme of ['light','dark']){
     await page.selectOption('#theme-select',theme);
@@ -67,7 +67,7 @@ const { join, resolve } = require('node:path');
   await page.locator('#block-form [name="promo_code"]').fill('');
   await preview.locator('.offer-code').waitFor({state:'detached'});assert.equal(await preview.locator('.offer-code').count(),0);
   await page.locator('#block-form [name="promo_code"]').fill('TEST10');
-  if(process.env.ADMIN_SCREENSHOTS){for(const width of [390,1440]){await page.setViewportSize({width,height:1000});await page.locator('#block-dialog').screenshot({path:join(process.env.ADMIN_SCREENSHOTS,'promo-editor-'+width+'.png')})}await page.setViewportSize({width:1440,height:1000})}
+  if(process.env.ADMIN_SCREENSHOTS){for(const width of [768,1440]){await page.setViewportSize({width,height:1000});await page.locator('#block-dialog').screenshot({path:join(process.env.ADMIN_SCREENSHOTS,'promo-editor-'+width+'.png')})}await page.setViewportSize({width:1440,height:1000})}
   await page.locator('#block-form [name="title"]').fill('Offre renommée');
   await page.locator('#block-dialog button[value="default"]').click();await page.waitForFunction(()=>!document.getElementById('block-dialog').open);
   const kept=(await request('/api/content',undefined,'GET')).items.find(x=>x.id===promo.id);assert.equal(kept.title,'Offre renommée');assert.equal(kept.internal_name,longName);assert.equal(kept.promo_code,'TEST10');assert.equal(kept.description,'Description historique conservée');assert.equal(kept.cta,'CTA historique');assert.equal(kept.badge,'Partenaire');
@@ -117,7 +117,7 @@ const { join, resolve } = require('node:path');
   const changedPublic=await fetch('http://127.0.0.1:3003/api/public-config').then(r=>r.json());assert.equal(changedPublic.theme,beforePublic.theme);
   assert.equal(await page.evaluate(()=>localStorage.getItem('theme')),null);
   assert.deepEqual(errors,[]);
-  if(process.env.ADMIN_SCREENSHOTS){mkdirSync(process.env.ADMIN_SCREENSHOTS,{recursive:true});for(const theme of ['light','dark']){await page.selectOption('#theme-select',theme);await page.screenshot({animations:'disabled',path:join(process.env.ADMIN_SCREENSHOTS,`admin-${theme}.png`),fullPage:true})}await page.setViewportSize({width:390,height:844});await page.screenshot({animations:'disabled',path:join(process.env.ADMIN_SCREENSHOTS,'admin-mobile.png'),fullPage:true})}
+  if(process.env.ADMIN_SCREENSHOTS){mkdirSync(process.env.ADMIN_SCREENSHOTS,{recursive:true});for(const theme of ['light','dark']){await page.selectOption('#theme-select',theme);await page.screenshot({animations:'disabled',path:join(process.env.ADMIN_SCREENSHOTS,`admin-${theme}.png`),fullPage:true})}await page.setViewportSize({width:768,height:844});await page.screenshot({animations:'disabled',path:join(process.env.ADMIN_SCREENSHOTS,'admin-mobile.png'),fullPage:true})}
   console.log('Admin themes, system changes, storage fallback, five viewport sizes, all views/modals, action menu, duplication, settings, chart keyboard and independent public config: OK');
  }finally{if(browser)await browser.close();server.kill();await new Promise(r=>server.exitCode!==null?r():server.once('exit',r));rmSync(temp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

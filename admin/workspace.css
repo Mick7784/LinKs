@@ -258,40 +258,8 @@
   max-width: 720px;
 }
 
-@media (max-width: 767px) {
-  .admin-shell main {
-    padding: 16px 12px 24px;
-  }
-}
 
-@media (max-width: 760px) {
-  .admin-shell main #settings-nav.workspace-tabs {
-    display: none;
-  }
 
-  .admin-shell .settings-mobile-nav {
-    margin-bottom: 14px;
-  }
-}
-
-@media (max-width: 650px) {
-  .admin-shell {
-    --workspace-padding: 14px;
-  }
-
-  .admin-shell main :is(.section-head, .page-heading) :is(h1, h2) {
-    font-size: 21px;
-  }
-
-  .admin-shell main :is(.workspace-tabs, #settings-nav, #affiliation .aff-tabs) button {
-    padding: 9px;
-    font-size: 12px;
-  }
-
-  .admin-shell .settings-card strong {
-    font-size: 22px;
-  }
-}
 
 @media (pointer: coarse) {
   .admin-shell main :is(.workspace-tabs, #settings-nav, #affiliation .aff-tabs) button,
@@ -314,3 +282,8 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Titre de vue commun : pastille d’icône identique à celle de Statistiques. */
+.admin-shell main .view-title-block{display:flex;align-items:center;gap:12px}
+.view-heading-icon{display:grid;place-items:center;flex:none;width:42px;height:42px;border:1px solid var(--line);border-radius:12px;background:var(--accent-soft);color:var(--accent)}
+.view-heading-icon svg{width:24px;height:24px}

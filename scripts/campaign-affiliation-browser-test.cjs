@@ -26,7 +26,7 @@ const {tmpdir}=require('node:os'),{join,resolve}=require('node:path');
   const fields=page.locator('#block-form'),final=page.locator('#campaign-final-link');
   const preview=async url=>page.waitForFunction(expected=>document.getElementById('campaign-final-link').getAttribute('href')===expected,url);
   const save=async()=>{await fields.locator('button[value=default]').click();await page.waitForFunction(()=>!document.getElementById('block-dialog').open)};
-  const content=async()=>{if(await page.locator('#menu-toggle').isVisible())await page.locator('#menu-toggle').click();await page.locator('[data-tab=campaigns]').click()};
+  const content=async()=>{await page.locator('[data-tab=campaigns]').click()};
   await page.goto(origin);await page.locator('.sw-overview').waitFor();await content();await page.locator('[data-action=new-campaign]').click();
   await fields.locator('[name=title]').fill('Caméra affiliée');await fields.locator('[name=url]').fill('https://shop.reolink.com/product?x=1#details');
   await preview('https://shop.reolink.com/product?x=1&aff=1404#details');assert.equal(await page.locator('#campaign-partner').inputValue(),reolink.id);
@@ -51,7 +51,7 @@ const {tmpdir}=require('node:os'),{join,resolve}=require('node:path');
   await page.locator(`[data-id="${saved.id}"] [data-action=edit]`).click();await page.selectOption('#campaign-partner','');await preview(original);await save();
   saved=(await api('/api/content')).items.find(x=>x.id===saved.id);assert.equal(saved.url,original);assert.equal(saved.partner_id,'');assert.equal(saved.clicks,1);
   await page.locator(`[data-id="${legacy.id}"] [data-action=edit]`).click();await preview(legacyUrl);assert.equal(await page.locator('#campaign-partner').inputValue(),'');assert.equal(await fields.locator('[name=type]').inputValue(),'featured');
-  for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});for(const theme of ['light','dark']){await page.selectOption('#theme-select',theme);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert(await page.locator('#block-dialog').evaluate(n=>n.scrollWidth<=n.clientWidth))}}
+  for(const width of [1440,768]){await page.setViewportSize({width,height:1000});for(const theme of ['light','dark']){await page.selectOption('#theme-select',theme);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert(await page.locator('#block-dialog').evaluate(n=>n.scrollWidth<=n.clientWidth))}}
   await page.setViewportSize({width:1440,height:1100});await fields.locator('[name=description]').fill('Conserver l’ancien lien');await save();assert.equal(await head(legacyAlias.url),legacyUrl);
   const retained=(await api('/api/content')).items.find(x=>x.id===legacy.id);assert.equal(retained.internal_name,'Repère historique conservé');assert.equal(retained.clicks,1);
   const reusable=await api('/api/content',{type:'promo',title:'Campagne à réutiliser',url:'https://shop.reolink.com/dupcampaign?aff=UPDATED'});await metric(reusable.id);
