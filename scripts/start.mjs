@@ -1,6 +1,17 @@
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { createVideoServer } from "./video-api.mjs";
+
+// Docker secrets: NAME_FILE=/run/secrets/... fills NAME when NAME itself is empty,
+// so credentials need not appear in the container environment or `docker inspect`.
+for (const name of ["DOMADOO_LOGIN", "DOMADOO_PASSWORD", "AMAZON_LOGIN", "AMAZON_PASSWORD", "AMAZON_MFA_SECRET", "CREATOR_STUDIO_API_KEY"]) {
+  const file = process.env[`${name}_FILE`];
+  delete process.env[`${name}_FILE`];
+  if (!file || process.env[name]) continue;
+  try { process.env[name] = readFileSync(file, "utf8").replace(/\r?\n$/, ""); }
+  catch { console.error(`Links : ${name}_FILE illisible.`); }
+}
 
 const server = createVideoServer();
 let nginx;

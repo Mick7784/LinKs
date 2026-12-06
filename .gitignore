@@ -4,6 +4,8 @@ node_modules/
 !.env.example
 *.pem
 *.key
+secrets/
+compose.secrets.yaml
 .DS_Store
 
 __pycache__/

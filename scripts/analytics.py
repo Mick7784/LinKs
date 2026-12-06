@@ -1,5 +1,5 @@
 """Small SQLite content manager and aggregate analytics service."""
-import base64, binascii, copy, json, mimetypes, os, re, secrets, sqlite3, threading, uuid, sys, time, shutil
+import base64, binascii, copy, ipaddress, json, mimetypes, os, re, secrets, sqlite3, threading, uuid, sys, time, shutil
 from contextlib import contextmanager, closing
 from functools import wraps
 from datetime import date, datetime, timedelta, timezone
@@ -68,6 +68,36 @@ def auth_attempt_allowed(path,client):
         if len(group)>=200 or sum(x[2]==client for x in group)>=20:return False
         AUTH_ATTEMPTS.append((now,bucket,client))
     return True
+
+def auth_attempt_cleared(path,client):
+    """Forget the latest attempt of a client once it succeeded: only failures count."""
+    bucket='login' if path=='/api/auth/login' else 'setup'
+    with AUTH_LOCK:
+        for index in range(len(AUTH_ATTEMPTS)-1,-1,-1):
+            if AUTH_ATTEMPTS[index][1]==bucket and AUTH_ATTEMPTS[index][2]==client:
+                del AUTH_ATTEMPTS[index];break
+
+def trusted_proxy_networks():
+    """Reverse proxies allowed to report the real visitor address (TRUSTED_PROXIES, comma-separated IPs or CIDRs)."""
+    networks=[]
+    for item in os.environ.get('TRUSTED_PROXIES','').split(','):
+        try:networks.append(ipaddress.ip_network(item.strip(),strict=False))
+        except ValueError:pass
+    return networks
+
+def client_ip(peer,forwarded=''):
+    """Visitor address for rate limiting. X-Forwarded-For is only read when the direct peer is a trusted proxy."""
+    networks=trusted_proxy_networks()
+    def trusted(value):
+        try:address=ipaddress.ip_address(value)
+        except ValueError:return False
+        return any(address in network for network in networks)
+    if not networks or not trusted(peer):return peer
+    for hop in reversed([x.strip() for x in (forwarded or '').split(',') if x.strip()]):
+        try:ipaddress.ip_address(hop)
+        except ValueError:return peer
+        if not trusted(hop):return hop
+    return peer
 TYPES={"classic","promo","featured"}; ICONS={"youtube","instagram","tiktok","discord","mail","website","cart","home","amazon","facebook","x","linkedin","github","threads","twitch","telegram","whatsapp","pinterest","reddit","snapchat","network","contact","link"}
 BADGES={"","Promo","Nouveau","Partenaire","Bon plan"}
 ICONS.update({'phone','video','podcast','blog','download','calendar','location','homeassistant','email','tag'})
@@ -1594,7 +1624,8 @@ class Handler(BaseHTTPRequestHandler):
                 with connection() as db:
                     if instance.get(db,'app.setup_completed')=='true':raise ValueError('Configuration déjà terminée.')
             if path in {'/api/setup','/api/setup/check','/api/auth/login'}:
-                if not auth_attempt_allowed(path,self.client_address[0]):
+                visitor=client_ip(self.client_address[0],self.headers.get('X-Forwarded-For',''))
+                if not auth_attempt_allowed(path,visitor):
                     self.json(429,{'error':'Trop de tentatives. Réessayer dans quelques minutes.'});return True
             with connection() as db:
                 db.execute('BEGIN IMMEDIATE')
@@ -1634,6 +1665,7 @@ class Handler(BaseHTTPRequestHandler):
                     valid=instance.password_ok(password,row['password_hash'] if row else 'pbkdf2-sha256$600000$'+('00'*24)+'$'+('00'*32))
                     if not row or not isinstance(username,str) or not secrets.compare_digest(username.encode(),row['username'].encode()) or not valid:raise ValueError('Identifiant ou mot de passe incorrect.')
                     token=instance.new_session(db)
+                    auth_attempt_cleared(path,visitor)
                 else:
                     current=instance.get(db,'auth.mode');session=instance.session(db,self.headers)
                     if not ready or (current=='local' and (not session or not secrets.compare_digest(data.get('csrf',''),session['csrf']))):raise ValueError('Session invalide.')

@@ -44,6 +44,26 @@ class IntegrityTests(unittest.TestCase):
         self.assertTrue(self.a.auth_attempt_allowed('/api/auth/login','client-b'))
         self.assertTrue(self.a.auth_attempt_allowed('/api/setup','client-a'))
 
+    def test_successful_login_does_not_consume_the_failure_budget(self):
+        self.a.AUTH_ATTEMPTS[:]=[]
+        for _ in range(19):self.assertTrue(self.a.auth_attempt_allowed('/api/auth/login','client-a'))
+        for _ in range(30):
+            self.assertTrue(self.a.auth_attempt_allowed('/api/auth/login','client-b'))
+            self.a.auth_attempt_cleared('/api/auth/login','client-b')
+        self.assertTrue(self.a.auth_attempt_allowed('/api/auth/login','client-a'))
+        self.assertFalse(self.a.auth_attempt_allowed('/api/auth/login','client-a'))
+
+    def test_forwarded_address_is_only_trusted_from_configured_proxies(self):
+        chain='203.0.113.9, 10.0.0.5'
+        with patch.dict(self.a.os.environ,{'TRUSTED_PROXIES':''}):
+            self.assertEqual(self.a.client_ip('10.0.0.5',chain),'10.0.0.5')
+        with patch.dict(self.a.os.environ,{'TRUSTED_PROXIES':'10.0.0.0/8, bad-entry'}):
+            self.assertEqual(self.a.client_ip('10.0.0.5',chain),'203.0.113.9')
+            self.assertEqual(self.a.client_ip('10.0.0.5','198.51.100.1, 203.0.113.9, 10.0.0.5'),'203.0.113.9')
+            self.assertEqual(self.a.client_ip('10.0.0.5',''),'10.0.0.5')
+            self.assertEqual(self.a.client_ip('10.0.0.5','not-an-ip'),'10.0.0.5')
+            self.assertEqual(self.a.client_ip('192.0.2.7',chain),'192.0.2.7')
+
     def test_legacy_campaign_uses_same_alias_projection(self):
         with self.a.connection() as db:db.execute("UPDATE content_blocks SET type='promo' WHERE id='legacy-link-3'")
         self.a.record('click','youtube','Domadoo');self.a.record('click','youtube','block:legacy-link-3')
