@@ -1,7 +1,7 @@
 name: Build and publish Docker image
 on:
   push:
-    branches: [main, 'feat/pulse-link-management']
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
