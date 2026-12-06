@@ -42,7 +42,7 @@ db.executemany('INSERT INTO counts VALUES(?,?,?,?,?)',[(day,source,'tracked','tr
   await page.locator('.statistics-daily-panel > summary').click();
   assert.equal(requests.filter(x=>x==='/api/stats').length,requestCount,'navigation reuses the existing report');
   assert.equal(await page.locator('#statistics .statistics-kpis article').count(),6);assert.equal(await page.locator('.statistics-sections-nav').count(),0);await page.locator('.statistics-partner-panel > summary').click();
-  const logo=await fetch(origin+'/brand-official.png');assert(logo.ok);assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(await logo.arrayBuffer())).digest('hex'),'2aed7e131718a5b4072c49e5efacc845f65769a90d150a8d91288b431434a25d');
+  const logo=await fetch(origin+'/brand-official.png');assert(logo.ok);assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(await logo.arrayBuffer())).digest('hex'),'c4efd87130967c1552306b19be5991c75e2af70a570f1dea41e1e63f6c27dcc5');
   assert.equal(await page.locator('#statistics .statistics-section').count(),4);
   assert.equal(await page.locator('[data-analysis-detail],.analysis-more').count(),0);
   assert.equal(await page.locator('#filters').count(),1);assert(await page.locator('#statistics #filters').isVisible());
