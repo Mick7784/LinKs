@@ -57,7 +57,7 @@ Uniquement sur des bases temporaires synthétiques, avec Python, Pillow et les d
 
 ```sh
 python3 -B -m unittest discover -s scripts -p '*_test.py' -v
-node --test scripts/metrics.test.cjs scripts/dates.test.cjs scripts/video-api.test.mjs scripts/calendar.test.cjs scripts/collection.test.cjs scripts/statistics-charts.test.cjs scripts/partner-report.test.cjs scripts/source-platforms.test.cjs scripts/daily-report.test.cjs
+node --test scripts/metrics.test.cjs scripts/dates.test.cjs scripts/video-api.test.mjs scripts/calendar.test.cjs scripts/collection.test.cjs scripts/partner-report.test.cjs scripts/source-platforms.test.cjs
 ```
 
 Suites ciblées :

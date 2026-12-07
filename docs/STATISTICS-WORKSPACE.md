@@ -116,6 +116,10 @@ latérale, des couleurs de thème de l'instance, des actions rapides et du volet
 rapports historiques. Les graphiques utilisent les événements effectivement
 enregistrés, jamais la courbe illustrative du kit.
 
+Le code de l'ancien écran (dashboard masqué, rapports historiques, `charts.js`,
+`daily-report.js`) a depuis été supprimé. L'API `/api/stats` est conservée. La
+validation ci-dessous date d'avant cette suppression.
+
 ## Validation réalisée
 
 Tests Python : 111 réussis dans les suites `analytics_test.py` (44),

@@ -128,7 +128,6 @@ const {spawn,execFileSync}=require('node:child_process'),{mkdtempSync,mkdirSync,
     await page.locator('.sw-evolution > summary').click();
     await page.locator('.sw-time-chart svg').waitFor();
     assert.equal(await page.locator('.sw-chart-table').count(),0);
-    assert.equal(await page.locator('#statistics-legacy').isVisible(),false);
     const path=await page.locator('.sw-series').getAttribute('d');
     const dates=await points.evaluateAll(nodes=>nodes.map(node=>node.dataset.swPoint));
     await points.nth(28).click();await settled();

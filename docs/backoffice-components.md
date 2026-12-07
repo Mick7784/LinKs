@@ -1,5 +1,8 @@
 # Socle de back-office V1.312
 
+> Document historique : le dashboard, l'ancien écran de statistiques et `charts.js` ont été supprimés.
+> L'interface actuelle est décrite dans [STATISTICS-WORKSPACE.md](STATISTICS-WORKSPACE.md).
+
 ## Plan retenu
 
 1. Réutiliser `/api/stats` et `/api/content`, conserver les calculs et les identités V1.310.
@@ -12,9 +15,6 @@
 - `StudioNavigation.activate(id, views, buttons)` sélectionne les vues et boutons fournis, met à jour `aria-current`. Le chargement des données reste à l'application appelante.
 - `StudioCollection.select(rows, {query, sort, page, pageSize})` filtre sans modifier l'entrée, trie par `name` ou `total`, borne la pagination. Les lignes ont `name`, `total`, `details` (textes de recherche facultatifs).
 - `StudioCollection.create(node, {renderRow, pageSize, empty})` expose `setRows(rows, options)` (mise à jour atomique) et `filter(options)`. Les options comprennent `query`, `sort` (`total`, `name` ou `input`), `pageSize` et `preview`. Une seule page ne génère aucune commande de pagination. Le contexte de `renderRow(row, {max, seriesMax, preview})` permet des classements proportionnels sans connaître les métriques métier. Le rendu de ligne appartient à l'appelant ; la pagination et les annonces sont communes. Aucune dépendance réseau, SQLite, campagne, jeton ou source LinKs.
-- `StudioCharts.ranking([{label, value}, ...], maximum)` retourne un nœud de barres proportionnelles accessibles. Une série sert aux classements ; deux séries servent à une comparaison, avec des libellés et échelles explicites.
-- `StudioCharts.donut(node, [[label, value], ...], {preview, query, sort})` affiche un diagramme statique accessible et sa légende unique, paginée avec `StudioCollection`. La vue globale présente quatre sources et les autres regroupées ; la légende détaillée conserve toutes les sources. Aucun faux bouton ni répétition de valeurs au focus.
-- `StudioCharts.timeline(node, detailNode, [[dateISO, a, b], ...], [labelA, labelB])` reprend le graphique chronologique existant avec des données et libellés fournis par l'appelant. Les interactions clavier et le survol révèlent les valeurs journalières. Un libellé vide masque la première série dans les descriptions. Aucune API ni dépendance aux campagnes LinKs.
 
 Les fichiers sont des scripts autonomes sans dépendances. Halloween Map pourra les reprendre avec son adaptateur de données et ses styles. Aucun rapprochement de bases, conteneurs ou authentifications. Les modules plus spécifiques (planning, suivi, réglages, apparence) restent dans LinKs.
 

@@ -1,4 +1,3 @@
-const mountLegacyStatistics=require('./legacy-statistics-fixture.cjs');
 // Disposable fixtures and presentation checks only; never contacts production.
 const {chromium}=require('playwright');const assert=require('node:assert/strict');
 const {spawn,execFileSync}=require('node:child_process');const {mkdtempSync,rmSync,mkdirSync,readFileSync}=require('node:fs');const {tmpdir}=require('node:os');const {join,resolve}=require('node:path');
@@ -27,14 +26,7 @@ assert(await page.locator('.product-brand').isVisible());
 assert.equal(await page.locator('.topbar .breadcrumb-brand').count(),1);
 assert(await page.locator('.sidebar').evaluate(e=>getComputedStyle(e,'::before').backgroundImage.includes('linear-gradient')),'sidebar color signature absent');
 assert(await page.locator('.tabs button.active').evaluate(e=>getComputedStyle(e).boxShadow.includes('inset')),'selected navigation identity absent');
-assert.equal(await page.locator('#dashboard .analytics-kpis article').first().evaluate(e=>getComputedStyle(e,'::before').height),'2px');
 
-await page.click('#sw-tab-links');await mountLegacyStatistics(page);await page.locator('#chart svg').waitFor();await page.selectOption('#analysis-scope','public');await page.locator('#statistics #chart svg').waitFor();await page.selectOption('#source-level','sources');assert.equal(await page.locator('#sources .donut-segment').count(),3);assert.equal(await page.locator('#sources .source-row').count(),3);
-assert.equal(await page.locator('#story-total').textContent(),'42');assert.equal(await page.locator('#promo-copy-total').textContent(),'12');assert.equal(await page.locator('#story-list .engagement-row,#promo-copy-list .engagement-row').count(),2);
-await page.locator('#chart .chart-bucket').last().hover();assert(await page.locator('#chart .chart-tooltip').isVisible());assert.match(await page.locator('#chart .chart-tooltip').textContent(),/Visites.*Clics/);
-assert.equal(await page.locator('#sources .source-detail').count(),0);assert.equal(await page.locator('#sources svg').getAttribute('role'),'group');
-assert.equal(await page.locator('#chart .time-line').count(),2);assert.equal(await page.locator('#chart .time-line.is-dashed').count(),1);
-await page.locator('.statistics-daily-panel > summary').click();await page.locator('#public-daily-chart .daily-bar').first().waitFor();assert.equal(await page.locator('#chart .time-grid').count(),5);assert.equal(await page.locator('#public-daily-chart .daily-bar').count(),28);await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0)});
 const publicBefore=await fetch('http://127.0.0.1:3003/api/public-config').then(r=>r.json());
 const overflow=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
 const nav=async id=>{await page.locator(`[data-tab="${id}"]`).click();await page.locator(`#${id}.active`).waitFor()};
@@ -56,29 +48,12 @@ assert.deepEqual(afterOrder.items.filter(x=>x.type!=='classic'),beforeOrder.item
 const month=await page.locator('#timeline-month').textContent();await page.locator('#timeline-next').click();assert.notEqual(await page.locator('#timeline-month').textContent(),month);await page.locator('#timeline-prev').click();assert.equal(await page.locator('#timeline-month').textContent(),month);
 await page.evaluate(()=>renderTimeline([]));assert.match(await page.locator('#promo-planning').textContent(),/Aucune promotion/);await nav('statistics');
 if(process.env.UI_SCREENSHOTS)mkdirSync(process.env.UI_SCREENSHOTS,{recursive:true});
-await page.selectOption('#period','30');await page.evaluate(()=>loadStats());await page.waitForFunction(()=>document.querySelectorAll('#chart .chart-bucket').length===30);
-for(const theme of ['dark','light']){await page.selectOption('#theme-select',theme);assert.equal(await page.locator('html').getAttribute('data-theme'),theme);await overflow();assert(await page.locator('.product-brand').evaluate(i=>i.complete&&i.naturalWidth>0));assert.equal(await page.locator('.analytics-kpis article').count(),5);assert.equal(await page.locator('.sw-overview > article').count(),0);
-const layout=await page.locator('.analytics-kpis article').evaluateAll(items=>items.map(i=>i.getBoundingClientRect().top));assert(layout.every(y=>y===layout[0]));
+for(const theme of ['dark','light']){await page.selectOption('#theme-select',theme);assert.equal(await page.locator('html').getAttribute('data-theme'),theme);await overflow();assert(await page.locator('.product-brand').evaluate(i=>i.complete&&i.naturalWidth>0));assert.equal(await page.locator('.sw-overview > article').count(),3);
+const layout=await page.locator('.sw-overview > article').evaluateAll(items=>items.map(i=>i.getBoundingClientRect().top));assert(layout.every(y=>y===layout[0]));
 if(process.env.UI_SCREENSHOTS){await page.waitForTimeout(650);await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0);document.getElementById('notice').textContent=''});await page.screenshot({path:join(process.env.UI_SCREENSHOTS,`links-desktop-${theme}.png`),fullPage:true,animations:'disabled'});await nav('content');await page.frameLocator('#page-editor-frame').locator('[data-layout-section]').first().waitFor();await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0)});await page.screenshot({path:join(process.env.UI_SCREENSHOTS,`links-blocks-${theme}.png`),fullPage:true});await nav('statistics');}}
-await page.selectOption('#theme-select','system');await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');await page.emulateMedia({colorScheme:'light'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await page.reload();assert.equal(await page.locator('#theme-select').inputValue(),'system');await page.locator('.sw-overview').waitFor();await page.click('#sw-tab-links');await mountLegacyStatistics(page);await page.locator('#chart svg').waitFor();
-for(const period of ['14','30','90','7']){await page.selectOption('#period',period);await page.evaluate(()=>loadStats());await page.locator('#chart svg').waitFor();}
-await page.selectOption('#source','instagram');await page.evaluate(()=>loadStats());assert.equal(await page.locator('#promo-copies').textContent(),'12');await page.selectOption('#source','');
+await page.selectOption('#theme-select','system');await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');await page.emulateMedia({colorScheme:'light'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await page.reload();assert.equal(await page.locator('#theme-select').inputValue(),'system');await page.locator('.sw-overview').waitFor();
 for(const width of [768]){await page.setViewportSize({width,height:844});assert.equal(await page.locator('#admin-version').isVisible(),true,'sidebar footer stays visible on tablets');for(const id of ['statistics','content','buttons','archives','settings']){await nav(id);await overflow();}await nav('statistics');}
-await page.setViewportSize({width:768,height:844});await page.selectOption('#theme-select','dark');await page.locator('#chart svg').waitFor();if(process.env.UI_SCREENSHOTS)await page.waitForTimeout(650);if(process.env.UI_SCREENSHOTS)await page.screenshot({path:join(process.env.UI_SCREENSHOTS,'links-mobile.png'),fullPage:true,animations:'disabled'});
-// Presentation-only API fixtures cover missing optional data and zero chronology.
-const today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Paris'});
-let fixture={rows:[],stories:[],promo_code_copies:[],campaign_metrics:[]};
-await page.route('**/api/stats?*',route=>route.fulfill({json:fixture}));
-const refresh=async()=>{await page.selectOption('#period','14');await page.evaluate(()=>loadStats(true));await page.waitForFunction(()=>document.querySelector('#analysis-grid').getAttribute('aria-busy')==='false');};
-await refresh();assert.equal(await page.locator('#statistics-views').textContent(),'0');assert.equal(await page.locator('#statistics-clicks').textContent(),'0');assert.equal(await page.locator('#sources .donut-segment').count(),0);assert.equal(await page.locator('#story-list .engagement-row,#promo-copy-list .engagement-row').count(),0);
-fixture={rows:[{day:today,source:'direct-inconnu',kind:'view',link:'',total:1}],stories:[{promotion_id:'one',label:'Une Story',total:1,source:'instagram-story',day:today}],promo_code_copies:[{id:'one',name:'Une offre',code:'CODE',source:'direct-inconnu',total:1,day:today}],campaign_metrics:[]};
-await page.selectOption('#period','7');await page.evaluate(()=>loadStats(true));await page.waitForFunction(()=>document.querySelector('#story-total').textContent==='1');assert.equal(await page.locator('#story-list .engagement-row,#promo-copy-list .engagement-row').count(),2);await nav('statistics');await page.selectOption('#analysis-scope','copies');assert((await page.locator('#promo-copy-list .engagement-copy strong').textContent()).includes('CODE'));assert.equal(await page.locator('#promo-copy-list details').count(),0);await nav('statistics');
-fixture.rows.push({day:today,source:'direct-inconnu',kind:'click',link:'one',total:2});
-await refresh();await page.selectOption('#analysis-scope','public');assert.equal(await page.locator('#chart .time-line').count(),2,'both public series remain on chart');
-await page.locator('#chart .chart-bucket').last().click();assert((await page.locator('#chart .time-inspector').textContent()).includes('Clics publics : 2'));
-
-fixture.rows=Array.from({length:12},(_,i)=>({day:today,source:'source-'+i,kind:'view',link:'',total:i+1}));fixture.stories.push({promotion_id:'two',label:'Autre Story',total:2,source:'instagram-story',day:today});fixture.promo_code_copies.push({id:'two',name:'Autre offre',code:'AUTRE',source:'source-1',total:2,day:today});
-await refresh();await nav('statistics');await page.selectOption('#source-level','platforms');assert.equal(await page.locator('#sources .source-row').count(),1);assert.equal(await page.locator('#sources .source-total').textContent(),'78');await page.selectOption('#source-level','sources');assert.equal(await page.locator('#sources .source-row').count(),12);assert.equal(await page.locator('#source-details').count(),0);await nav('statistics');assert.equal(await page.locator('#story-list .engagement-row,#promo-copy-list .engagement-row').count(),4);await overflow();
+await page.setViewportSize({width:768,height:844});await page.selectOption('#theme-select','dark');await page.locator('.sw-overview').waitFor();if(process.env.UI_SCREENSHOTS)await page.waitForTimeout(650);if(process.env.UI_SCREENSHOTS)await page.screenshot({path:join(process.env.UI_SCREENSHOTS,'links-mobile.png'),fullPage:true,animations:'disabled'});
 await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.sw-reveal').first().evaluate(e=>getComputedStyle(e).animationName),'none');
 if(process.env.UI_SCREENSHOTS){await nav('content');await page.frameLocator('#page-editor-frame').locator('[data-layout-section]').first().waitFor();await page.screenshot({path:join(process.env.UI_SCREENSHOTS,'links-blocks-mobile.png'),fullPage:true});}assert.deepEqual(await fetch('http://127.0.0.1:3003/api/public-config').then(r=>r.json()),publicBefore,'UI changed public configuration');// Private tracked links use their independent library.
 await nav('tracked-links');
@@ -106,7 +81,7 @@ for(const width of [768]){
  }),`Tracked-link source selector must fit within the row at ${width}px`);
 }
 await page.setViewportSize({width:1600,height:900});
-await page.evaluate(()=>{document.getElementById("statistics-workspace").hidden=false;document.getElementById("statistics-legacy").hidden=true});await trackedRow.locator('[data-open-statistics="shared"]').click();await page.locator("#statistics.active").waitFor();await page.locator("#sw-search").waitFor();assert.equal(await page.locator("#sw-search").inputValue(),"Produit temporaire suivi");await nav("tracked-links");
+await page.evaluate(()=>{document.activeElement.blur()});await trackedRow.locator('[data-open-statistics="shared"]').click();await page.locator("#statistics.active").waitFor();await page.locator("#sw-search").waitFor();assert.equal(await page.locator("#sw-search").inputValue(),"Produit temporaire suivi");await nav("tracked-links");
 await page.locator('#tracked-manage-sources').click();
 await page.locator('#tracked-source-form [name="name"]').fill('Canal navigateur');
 await page.locator('#tracked-source-form button[type="submit"]').click();
@@ -114,5 +89,5 @@ await page.locator('#tracked-source-list input[value="Canal navigateur"]').waitF
 await page.locator('[data-close-sources]').first().click();
 assert(await trackedRow.locator('select option').filter({hasText:'Canal navigateur'}).count());
 await overflow();
-assert.deepEqual(errors,[]);console.log('PASS UI: desktop dark/light, system/persistence, five KPI, campaign metrics, periods/source filters, navigation at 1440/768, public config unchanged');
+assert.deepEqual(errors,[]);console.log('PASS UI: desktop dark/light, system/persistence, overview cards, navigation at 1440/768, public config unchanged');
 }finally{if(browser)await browser.close();server.kill();await new Promise(r=>server.once('exit',r));rmSync(temp,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exitCode=1});

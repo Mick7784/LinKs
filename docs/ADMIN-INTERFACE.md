@@ -73,8 +73,8 @@ identifiés lorsque leur contenu le nécessite.
 
 Le socle commun applique les surfaces, dimensions, contrôles et onglets aux
 composants déjà présents. Les refontes fonctionnelles de chaque vue reprennent
-les règles ci-dessus et réutilisent les primitives de collections, graphiques
-et navigation existantes. Les interfaces spécialisées, dont l’éditeur de page,
+les règles ci-dessus et réutilisent les primitives de collections et de
+navigation existantes. Les interfaces spécialisées, dont l’éditeur de page,
 les imports et le planning, adaptent cette composition à leurs tâches.
 
 Chaque livraison vérifie les thèmes clair et sombre, le mouvement réduit,

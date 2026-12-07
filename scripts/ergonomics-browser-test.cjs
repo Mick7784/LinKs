@@ -1,4 +1,3 @@
-const mountLegacyStatistics=require('./legacy-statistics-fixture.cjs');
 // End-to-end task paths on disposable data. Never touches a deployed instance.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {spawn,execFileSync}=require('node:child_process');
@@ -35,19 +34,8 @@ const {tmpdir}=require('node:os'),{join,resolve}=require('node:path');
   await nav('campaigns');await page.locator(`#campaigns-list [data-id="${campaign.id}"] [data-action=edit]`).click();await page.locator('#block-dialog[open]').waitFor();assert.equal(await page.locator('#block-form [name=title]').inputValue(),'Campagne repère');await page.keyboard.press('Escape');
   await nav('campaigns');const order=await page.evaluate(()=>document.querySelector('#campaigns-list').getBoundingClientRect().top<document.querySelector('#campaign-planning').getBoundingClientRect().top);assert(order);
   await page.locator('[data-management-jump="campaign-planning"]').click();assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Planning des promotions');
-  await nav('statistics');await page.locator('#sw-panel[aria-busy=false]').waitFor();await page.click('#sw-tab-links');await mountLegacyStatistics(page);await page.locator('#chart svg').waitFor();assert(await page.locator('#analysis-search').isVisible());assert(await page.locator('#statistics-filter-context').isVisible());
-  await page.locator('[data-metric-scope=tracked]').click();assert.equal(await page.locator('#analysis-scope').inputValue(),'tracked');assert.equal(await page.locator('#daily-category').inputValue(),'tracked');
-  await page.locator('.daily-inspect-action').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'daily-detail-title');
-  await page.locator('[data-statistics-jump=statistics-partners]').click();assert(await page.locator('#statistics-partners').getAttribute('open')!==null);
-  await page.selectOption('#analysis-sort','name');await page.fill('#analysis-search','introuvable');await page.locator('#analysis-reset').click();assert.equal(await page.locator('#analysis-search').inputValue(),'');assert.equal(await page.locator('#analysis-sort').inputValue(),'name','clearing search preserves sorting');
-  const unchanged=await page.locator('.statistics-kpis strong').allTextContents();
-  // A failed refresh preserves the last report and offers a real retry.
-  await page.route('**/api/stats?**',route=>route.fulfill({status:503,json:{error:'Rapport indisponible'}}));
-  await page.selectOption('#period','7');await page.locator('#stats-retry:visible').waitFor();assert.deepEqual(await page.locator('.statistics-kpis strong').allTextContents(),unchanged);
-  assert.match(await page.locator('#stats-range-error').textContent(),/filtre précédent/);
-  await page.unroute('**/api/stats?**');await page.locator('#stats-retry').click();await page.locator('#stats-retry').waitFor({state:'hidden'});await page.waitForFunction(()=>document.querySelector('#analysis-grid').getAttribute('aria-busy')==='false');
-  await page.selectOption('#period','14');await page.waitForFunction(()=>document.querySelector('#analysis-grid').getAttribute('aria-busy')==='false');
-  const totals=await page.locator('.statistics-kpis strong').allTextContents();
+  await nav('statistics');await page.locator('#sw-panel[aria-busy=false]').waitFor();await page.click('#sw-tab-overview');
+  const totals=await page.locator('.sw-overview .sw-metric').allTextContents();assert(totals.length);
   const directory=process.env.ERGONOMICS_SCREENSHOTS;if(directory)mkdirSync(directory,{recursive:true});
   for(const width of [768,1024,1440]){
    await page.setViewportSize({width,height:1000});
@@ -61,10 +49,10 @@ const {tmpdir}=require('node:os'),{join,resolve}=require('node:path');
     }
    }
   }
-  await page.setViewportSize({width:768,height:800});await page.locator('[data-tab=statistics]').click();assert(await page.locator('#statistics.active').isVisible());assert.deepEqual(await page.locator('.statistics-kpis strong').allTextContents(),totals);
+  await page.setViewportSize({width:768,height:800});await page.locator('[data-tab=statistics]').click();assert(await page.locator('#statistics.active').isVisible());await page.locator('#sw-panel[aria-busy=false]').waitFor();assert.deepEqual(await page.locator('.sw-overview .sw-metric').allTextContents(),totals);
   await page.emulateMedia({reducedMotion:'reduce'});await page.locator('[data-tab=tracked-links]').focus();await page.keyboard.press('Enter');assert(await page.locator('#tracked-links.active').isVisible());
   await page.selectOption('#theme-select','system');await page.reload();assert.equal(await page.locator('#theme-select').inputValue(),'system');
   assert.deepEqual(await fetch('http://127.0.0.1:3003/api/public-config').then(r=>r.json()),publicBefore,'navigation and tracked creation preserve public configuration');
-  assert.deepEqual(errors,[]);console.log('PASS ergonomics: direct creation/copy, metric/day navigation, campaign sheet, partners, 6 widths × 2 themes × 10 views, public data unchanged');
+  assert.deepEqual(errors,[]);console.log('PASS ergonomics: direct creation/copy, campaign sheet, 6 widths × 2 themes × 10 views, public data unchanged');
  }finally{if(browser)await browser.close();server.kill();await new Promise(r=>server.once('exit',r));rmSync(temp,{recursive:true,force:true})}
 })().catch(error=>{console.error(error);process.exit(1)});

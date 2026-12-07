@@ -39,8 +39,6 @@ const {readFileSync,mkdtempSync,rmSync,mkdirSync}=require('node:fs'),{join,resol
    await page.selectOption('#theme-select',theme);await page.waitForTimeout(180);
    assert.equal(await page.locator('.theme-control').evaluate(n=>getComputedStyle(n).display),'flex');
    assert(await page.locator('#theme-icon svg').isVisible());
-   const surfaces=await page.locator('.analytics-kpis article').evaluateAll(nodes=>nodes.map(n=>({background:getComputedStyle(n).backgroundImage,color:getComputedStyle(n).backgroundColor,border:getComputedStyle(n).borderBottomWidth})));
-   assert(surfaces.every(x=>x.background==='none'&&x.color===surfaces[0].color&&x.border===surfaces[0].border),'KPI rest surfaces must match');
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Admin overflow '+width);
    if(process.env.V1310_SCREENSHOTS&&[1440,768].includes(width)&&theme!=='system'){mkdirSync(process.env.V1310_SCREENSHOTS,{recursive:true});await page.screenshot({path:join(process.env.V1310_SCREENSHOTS,'admin-'+theme+'-'+width+'.png'),fullPage:true})}
   }}

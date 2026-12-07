@@ -1,11 +1,8 @@
 "use strict";
 const $=id=>document.getElementById(id),fmt=new Intl.NumberFormat("fr-FR");
-const names={"direct-inconnu":"Direct / inconnu","autre-site":"Autre site","autre-campagne":"Autre campagne",youtube:"YouTube",instagram:"Instagram","instagram-story":"Ancien lien partagé (source incertaine)","shared-unknown":"Lien partagé (source inconnue)",facebook:"Facebook",google:"Google",discord:"Discord",newsletter:"Newsletter",tiktok:"TikTok",site:"Site",mail:"E-mail",qr:"QR"};
 let csrf="",adminTimezone="UTC";
-const state={content:[],buttons:[],archives:[],settings:{},chart:[]};
-const reportCache=new Map();
-async function reportApi(path){const entry=reportCache.get(path);if(entry&&Date.now()-entry.at<15000)return entry.promise;const value={at:Date.now(),promise:api(path)};if(!reportCache.has(path)&&reportCache.size>=6)reportCache.delete(reportCache.keys().next().value);reportCache.set(path,value);try{return await value.promise}catch(error){if(reportCache.get(path)===value)reportCache.delete(path);throw error}}
-const api=async(path,options={})=>{const response=await fetch(path,{cache:"no-store",...options,headers:{"Content-Type":"application/json","X-Links-Request":"1","X-Links-CSRF":csrf,...(options.headers||{})}});if(response.status===401){location.href="/login";throw new Error("Connexion requise.")}if(!response.ok){let message="Une erreur est survenue.";try{message=(await response.json()).error||message}catch{}const error=new Error(message);error.status=response.status;throw error}if(options.method&&options.method!=="GET")reportCache.clear();return response.status===204?null:response.json()};
+const state={content:[],buttons:[],archives:[],settings:{}};
+const api=async(path,options={})=>{const response=await fetch(path,{cache:"no-store",...options,headers:{"Content-Type":"application/json","X-Links-Request":"1","X-Links-CSRF":csrf,...(options.headers||{})}});if(response.status===401){location.href="/login";throw new Error("Connexion requise.")}if(!response.ok){let message="Une erreur est survenue.";try{message=(await response.json()).error||message}catch{}const error=new Error(message);error.status=response.status;throw error}return response.status===204?null:response.json()};
 const say=(message,error=false)=>{const dialog=[...document.querySelectorAll("dialog[open]")].at(-1);if(dialog){let feedback=dialog.querySelector("[data-dialog-feedback]");if(!feedback){feedback=document.createElement("p");feedback.dataset.dialogFeedback="";feedback.className="editor-feedback";feedback.setAttribute("role","alert");(dialog.querySelector("form")||dialog).prepend(feedback)}feedback.hidden=false;feedback.textContent=message;feedback.classList.toggle("notice-error",error)}const node=$("notice");node.textContent=message;node.classList.toggle("notice-error",error);clearTimeout(say.timer);say.timer=setTimeout(()=>node.textContent="",4000)};
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const typeName={classic:"Lien",featured:"Mise en avant",promo:"Campagne"};
@@ -15,304 +12,9 @@ function syncNavigation(){document.querySelectorAll(".tabs button").forEach(butt
 document.querySelector(".tabs").addEventListener("click",event=>{const button=event.target.closest("[data-tab]");if(button)activate(button.dataset.tab)});
 syncNavigation();
 
-function dates(){
- if($("period").value==="custom"){
-  const start=$("stats-start").value,end=$("stats-end").value;
-  if(!start||!end||start>end||(Date.parse(end)-Date.parse(start))/86400000>399)throw Error("Choisir une période valide de 400 jours maximum.");
-  return {start,end};
- }
- const days=Number($("period").value),end=new Intl.DateTimeFormat("en-CA",{timeZone:adminTimezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()),start=new Date(end+"T12:00:00Z");start.setUTCDate(start.getUTCDate()-days+1);return {start:start.toISOString().slice(0,10),end}}
-
-const analyticCollections=new Map(),analyticRows=new Map();
-let latestTrackedRows=[],partnerReportRows=null,partnerPending=false,partnerUnavailable=false;
-let dailyReportData=null,dailyIndex=new Map(),dailySourceName=()=>"Source inconnue",dailyDay="",dailyRange=null;
-let statisticsEntities=new Map();
-let sourceMetadata=null;
-let campaignRows=[],sourceRows=[],analysisDays={},renderedData=null,renderedSource="";
-const analysisScope=()=>$("analysis-scope").value;
-function readableSourceName({key,label}){
- if(key==="instagram-story"||label==="Ancien lien partagé (source incertaine)")return "Ancien lien partagé";
- if(key==="shared-unknown"||label==="Lien partagé (source inconnue)")return "Source inconnue";
- return label;
-}
-function renderRawSourceBreakdown(sources,total,{filterable=false}={}){
- if(sources.length>20){const host=document.createElement("div");host.className="platform-member-list";host.setAttribute("aria-label","Sources de publication");StudioCollection.create(host,{pageSize:20,renderRow:source=>{const item=renderRawSourceBreakdown([source],total,{filterable}).firstElementChild;item.removeAttribute("role");return item}}).setRows(sources.map(source=>({...source,name:source.label})),{sort:"input"});return host}
- const list=document.createElement("div");list.className="engagement-source-list";list.setAttribute("role","list");
- for(const source of sources){
-  const item=document.createElement("div");item.className="engagement-source-item";item.setAttribute("role","listitem");
-  if(source.key==="instagram-story")item.classList.add("is-uncertain");
-  if(source.key==="shared-unknown")item.classList.add("is-unknown");
-  const label=document.createElement("span");label.className="engagement-source-name";label.textContent=readableSourceName(source);
-  const numbers=document.createElement("span");numbers.className="engagement-source-figures";
-  const count=document.createElement("strong");count.textContent=fmt.format(source.total);
-  const percent=document.createElement("small");percent.textContent=(total>0?source.total/total*100:0).toLocaleString("fr-FR",{maximumFractionDigits:1})+" %";
-  numbers.append(count,percent);item.append(label,numbers);if(filterable){if(!["instagram-story","shared-unknown"].includes(source.key)){const origin=document.createElement("small");origin.className="source-origin-note";origin.textContent=source.key.startsWith("tracked:")?"Source de publication":"Source générale";item.append(origin)}const button=document.createElement("button");button.type="button";button.className="source-filter-shortcut";button.dataset.filterSource=source.key;button.textContent="Filtrer cette source";button.setAttribute("aria-label","Filtrer cette source · "+readableSourceName(source));button.onclick=()=>{if(![...$("source").options].some(option=>option.value===source.key))return;$("source").value=source.key;loadStats()};item.append(button)}if(source.key==="instagram-story"){const note=document.createElement("small");note.className="source-provenance-note";note.textContent="Provenance historique incertaine";item.append(note)}list.append(item);
- }
- return list;
-}
-function platformBreakdownRow(group,total,{filterable=false,open=false}={}){
- const details=document.createElement("details");details.className="platform-source-group";details.dataset.platformKey=group.key;details.open=open;
- const summary=document.createElement("summary"),label=document.createElement("strong"),figures=document.createElement("span");label.className="platform-breakdown-name";label.textContent=group.label;figures.className="engagement-source-figures";
- const count=document.createElement("strong"),share=document.createElement("small");count.textContent=fmt.format(group.total);share.textContent=(total>0?group.total/total*100:0).toLocaleString("fr-FR",{maximumFractionDigits:1})+" %";figures.append(count,share);summary.append(label,figures);details.append(summary);
- details.addEventListener("toggle",()=>{if(!details.open||details.dataset.loaded)return;details.dataset.loaded="true";const note=document.createElement("p");note.className="panel-helper";note.textContent="Parts des sources au sein de cette plateforme.";details.append(note);if(!filterable){details.append(renderRawSourceBreakdown(group.sources,group.total));return}const members=document.createElement("div");members.className="platform-member-list";members.setAttribute("aria-label","Sources de "+group.label);details.append(members);StudioCollection.create(members,{pageSize:20,renderRow:source=>{const item=renderRawSourceBreakdown([source],group.total,{filterable:true}).firstElementChild;item.removeAttribute("role");return item}}).setRows(group.sources.map(source=>({...source,name:source.label,details:[]})),{sort:"total"})});return details;
-}
-function renderSourceBreakdown(sources,total){
- if($("source-level").value==="sources")return renderRawSourceBreakdown(sources,total);
- const list=document.createElement("div");list.className="platform-source-breakdown";for(const group of StudioSourcePlatforms.group(sources,sourceMetadata||[]))list.append(platformBreakdownRow(group,total));return list;
-}
-function collectionOptions(){const preview=!$("statistics").classList.contains("active");return {preview,pageSize:preview?5:20,query:preview?"":$("analysis-search").value,sort:preview?"total":$("analysis-sort").value}}
-function metricRows(id,items,empty){
- analyticRows.set(id,items);
- if(!analyticCollections.has(id)){
-  const node=$(id);node.setAttribute("aria-label",node.closest("section,details.panel").querySelector("h3,h4").textContent);
-  analyticCollections.set(id,StudioCollection.create(node,{empty,renderRow:(item,context)=>{
-   const row=document.createElement("div");row.className="engagement-row";
-   row.innerHTML=`<div class="engagement-copy"><strong>${esc(item.name)}</strong></div><div class="engagement-value"><strong>${fmt.format(item.total)}</strong><small>${esc(item.unit)}</small></div>`;
-   if(item.entity&&!context.preview){const button=document.createElement("button");button.type="button";button.className="statistics-entity-shortcut";button.dataset.statisticsEntity=item.entity.type;button.dataset.entityId=item.entity.id;const label=item.entity.type==="partner"?"Fiche partenaire":["tracked","button"].includes(item.entity.type)?"Fiche du lien":statisticsEntities.get(item.entity.id)?.type==="classic"?"Fiche du lien":"Fiche campagne";button.textContent="Fiche ↗";button.setAttribute("aria-label",label+" · "+item.name);button.title=label;row.append(button)}
-   if(item.secondary){const extra=document.createElement("small");extra.className="engagement-secondary";extra.textContent=item.secondary;row.querySelector(".engagement-copy").append(extra)}
-   const visual=item.series||([{label:item.unit,value:item.total,key:item.seriesKey||(["top-links","daily-public-list"].includes(id)?"public-clicks":undefined),tone:item.tone||(id==="top-links"||id==="daily-public-list"?"public":id==="tracked-stat-list"||id==="daily-tracked-list"||id.startsWith("partner-")?"tracked":"campaigns")}]);
-   if(id!=="promo-copy-list")row.append(StudioCharts.ranking(visual,item.series?context.seriesMax:context.max,{comparison:Boolean(item.series)}));
-   if(!context.preview&&item.details.length){
-     const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent=item.detailLabel||(item.sourceBreakdown?"Provenance":"Détails");details.append(summary);
-     const renderDetails=()=>{
-      if(!details.open||details.dataset.loaded)return;
-      details.dataset.loaded="true";
-      if(item.sourceBreakdown)details.append(renderSourceBreakdown(item.sourceBreakdown,item.total));
-      else{const text=document.createElement("small");text.textContent=item.details.join(" · ");details.append(text)}
-     };details.addEventListener("toggle",renderDetails);details.addEventListener("source-level-change",()=>{delete details.dataset.loaded;while(details.children.length>1)details.lastElementChild.remove();renderDetails()});
-     details.className="engagement-details"+(item.sourceBreakdown?" engagement-source-details":"");row.append(details);
-    }
-   return row;
-  }}));
- }
- const options=collectionOptions();options.pageSize=5;analyticCollections.get(id).setRows(options.preview?items.filter(item=>item.total>0||item.series?.some(entry=>entry.value>0)):items,options);
-}
-function drawCampaignRanking(){
- const metric=$("campaign-metric").value,units={clicks:"clics publics",shared:"ouvertures partagées",impressions:"impressions",copies:"copies de codes"};
- const rows=campaignRows.map(row=>({...row,total:row.metrics[metric]||0,unit:units[metric],seriesKey:metric==="clicks"?"campaign-clicks":undefined,tone:metric==="clicks"?"public":"campaigns",secondary:[metric!=="shared"?fmt.format(row.metrics.shared)+" ouvertures partagées":"",metric!=="clicks"?fmt.format(row.metrics.clicks)+" clics publics":""].filter(Boolean).join(" · ")}));
- const active=rows.filter(row=>Object.values(row.metrics).some(value=>value>0)),inactive=rows.filter(row=>!Object.values(row.metrics).some(value=>value>0));
- metricRows("campaign-details",active,"Aucune campagne avec activité pour cette période et cette source.");
- const details=$("campaign-inactive");details.hidden=!inactive.length;$("campaign-inactive-count").textContent=fmt.format(inactive.length);
- analyticRows.set("campaign-inactive-list",inactive);
- if(details.open)metricRows("campaign-inactive-list",inactive,"Aucune campagne sans activité.");
- else $("campaign-inactive-list").replaceChildren();
-}
-$("campaign-inactive").addEventListener("toggle",()=>{if($("campaign-inactive").open)drawCampaignRanking()});
-function selectDailyDay(day){
- if(!dailyRange||!/^\d{4}-\d{2}-\d{2}$/.test(day))return;
- dailyDay=day<dailyRange.start?dailyRange.start:day>dailyRange.end?dailyRange.end:day;
- drawDailyDetail();StudioCharts.selectDay($("chart"),dailyDay);StudioCharts.selectDay($("public-daily-chart"),dailyDay);
-}
-function moveDailyDay(delta){const date=new Date(dailyDay+"T12:00:00Z");date.setUTCDate(date.getUTCDate()+delta);selectDailyDay(date.toISOString().slice(0,10))}
-function dailyEntity(category,key){
- if(!key)return null;
- if(category==="tracked")return {type:"tracked",id:key};
- if(category==="public"&&key.startsWith("button:"))return {type:"button",id:key.slice(7)};
- const id=category==="public"&&key.startsWith("block:")?key.slice(6):category==="campaigns"?key:null;
- return statisticsEntities.has(id)?{type:"content",id}:null;
-}
-function dailyProvenance(sources){
- const labels=sources.slice(0,2).map(readableSourceName);
- if(sources.length>2)labels.push("+"+fmt.format(sources.length-2)+" autres sources");
- return labels.join(" · ");
-}
-function drawDailyDetail(){
- if(!dailyRange||!$("statistics").classList.contains("active"))return;
- const input=$("daily-date");input.min=dailyRange.start;input.max=dailyRange.end;input.value=dailyDay;
- $("daily-previous").disabled=dailyDay<=dailyRange.start;$("daily-next").disabled=dailyDay>=dailyRange.end;
- $("daily-filter-context").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full",timeZone:"UTC"}).format(new Date(dailyDay+"T12:00:00Z"))+" · "+($("source").selectedOptions[0]?.textContent||"Toutes les sources");
- const result=StudioDailyReport.select(dailyIndex,dailyDay,$("source").value,dailySourceName);
- for(const category of ["public","tracked","campaigns"]){
-  const data=result[category];$("daily-"+category+"-total").textContent=fmt.format(data.total);
-  const option=$("daily-category").querySelector(`[value="${category}"]`);option.textContent=({public:"Liens publics",tracked:"Liens suivis indépendants",campaigns:"Campagnes partagées"})[category]+" · "+fmt.format(data.total);
-  metricRows("daily-"+category+"-list",data.rows.map(row=>({name:row.name,total:row.total,unit:category==="public"?"clics publics":"ouvertures",tone:category==="public"?"public":category==="tracked"?"tracked":"campaigns",entity:dailyEntity(category,row.key),sourceBreakdown:row.sourceBreakdown,secondary:dailyProvenance(row.sourceBreakdown),details:row.sourceBreakdown.map(source=>source.label)})),category==="public"?"Aucun clic public enregistré ce jour pour cette source.":category==="tracked"?"Aucune ouverture de lien suivi enregistrée ce jour pour cette source.":"Aucune ouverture de campagne partagée enregistrée ce jour pour cette source.");
- }
-}
-$("daily-date").onchange=()=>{if($("daily-date").validity.valid&&$("daily-date").value)selectDailyDay($("daily-date").value)};
-$("daily-category").onchange=()=>{const category=$("daily-category").value;document.querySelectorAll("[data-daily-category]").forEach(node=>node.hidden=category!=="all"&&node.dataset.dailyCategory!==category)};
-$("daily-previous").onclick=()=>moveDailyDay(-1);$("daily-next").onclick=()=>moveDailyDay(1);
-function drawSources(){
- if(dailyReportData){
-  const metric=$("source-metric").value,source=$("source").value,totals=new Map();
-  const rows=metric==="tracked"?dailyReportData.tracked||[]:metric==="story"?dailyReportData.stories||[]:(dailyReportData.rows||[]).filter(row=>row.kind===metric);
-  for(const row of rows)if(!source||row.source===source)totals.set(row.source,(totals.get(row.source)||0)+row.total);
-  sourceRows=[...totals].sort((a,b)=>b[1]-a[1]).map(([key,total])=>[dailySourceName(key),total,key]);
- }
- const options=collectionOptions(),raw=sourceRows.map(([label,total,key])=>({key,label,total})),total=raw.reduce((sum,source)=>sum+source.total,0),platforms=$("source-level").value==="platforms";
- if(options.preview){$("platform-source-details").hidden=true;StudioCharts.donut($("sources"),sourceRows,{preview:true});return}
- const groups=StudioSourcePlatforms.group(raw,sourceMetadata||[]),items=platforms?groups.map(group=>[group.label,group.total,group.key,group.sources.map(source=>source.label)]):sourceRows;
- const details=$("platform-source-details"),open=new Set([...details.querySelectorAll('.platform-source-group[open]')].map(node=>node.dataset.platformKey));details.hidden=!platforms||!groups.length;
- const matching=StudioCollection.select(groups.map(group=>({...group,name:group.label,details:group.sources.map(source=>source.label)})),{query:options.query,sort:options.sort,pageSize:Math.max(1,groups.length)}).rows;
- $("platform-source-list").replaceChildren(...matching.map(group=>platformBreakdownRow(group,total,{filterable:true,open:open.has(group.key)})));
- if(!matching.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="Aucune plateforme ne correspond à cette recherche.";$("platform-source-list").append(empty)}
- $("platform-group-note").textContent=!platforms?"Sources individuelles : le filtre Source permet d’isoler leur activité.":sourceMetadata?"Regroupement de lecture : les sources et leurs filtres restent distincts.":"Métadonnées des plateformes indisponibles : seuls les libellés explicites et les clés connues sont regroupés.";
- StudioCharts.distribution($("sources"),items,{query:options.query,sort:options.sort,unit:({view:"visites",click:"clics publics",tracked:"ouvertures suivies",story:"ouvertures de campagnes"})[$("source-metric").value],category:platforms?"plateforme":"source",onSelect:({key,activate})=>{if(!platforms||!activate)return;let target=[...details.querySelectorAll('.platform-source-group')].find(node=>node.dataset.platformKey===key);if(!target){const selected=groups.find(group=>group.key===key);if(selected){target=platformBreakdownRow(selected,total,{filterable:true});$("platform-source-list").querySelector(".empty")?.remove();$("platform-source-list").append(target)}}if(target){details.open=true;target.open=true}}});
-}
-$("source-level").onchange=()=>{drawSources();document.querySelectorAll("#statistics .engagement-source-details").forEach(node=>node.dispatchEvent(new Event("source-level-change")))};
-$("source-metric").onchange=drawSources;
-
-function statisticsSeries(scope){
- if(scope==="all")return [{key:"visits",label:"Visites de la page",index:1,tone:"public"},{key:"public-clicks",label:"Clics publics",index:2,tone:"public",dashed:true},{key:"tracked-openings",label:"Ouvertures de liens suivis",index:3,tone:"tracked"},{key:"campaign-openings",label:"Ouvertures de campagnes partagées",index:4,tone:"campaigns",dashed:true}];
- if(scope==="tracked")return [{key:"tracked-openings",label:"Ouvertures de liens suivis",index:2,tone:"tracked"}];
- if(scope==="shared")return [{key:"tracked-openings",label:"Ouvertures de liens suivis",index:1,tone:"tracked"},{key:"campaign-openings",label:"Ouvertures de campagnes partagées",index:2,tone:"campaigns",dashed:true}];
- if(scope==="campaigns")return [{key:"campaign-clicks",label:"Clics publics des campagnes",index:1,tone:"public",dashed:true},{key:"campaign-openings",label:"Ouvertures de campagnes partagées",index:2,tone:"campaigns",dashed:true}];
- if(scope==="copies")return [{key:"copies",label:"Copies de codes promo",index:2,tone:"campaigns"}];
- return [{key:"visits",label:"Visites de la page",index:1,tone:"public"},{key:"public-clicks",label:"Clics publics",index:2,tone:"public",dashed:true}];
-}
-function renderPartnerReport(report){
- const note=$("partner-stat-note"),summary=$("partner-attribution-summary");
- note.textContent="Ouvertures de la période et de la source sélectionnées, selon les associations actuelles des liens. L’association au jour du clic n’est pas conservée dans les événements historiques.";
- summary.hidden=false;summary.querySelectorAll('[data-partner-count]').forEach(node=>node.textContent=fmt.format(report.totals[node.dataset.partnerCount]));
- metricRows("partner-stat-list",report.attributed.map(partner=>({name:partner.name,total:partner.total,unit:"ouvertures",entity:{type:"partner",id:partner.id},detailLabel:"Liens suivis concernés",details:partner.links.map(link=>link.name+" : "+fmt.format(link.total)+" ouverture(s)")})),"Aucune ouverture attribuée à un partenaire pour cette période et cette source.");
- const reasons={"missing-link":"Lien absent des métadonnées actuelles.","missing-association":"Information d’association indisponible.","missing-partner":"Partenaire référencé introuvable."};
- for(const [kind,id] of [["withoutPartner","without"],["unidentified","unidentified"]]){
-  $("partner-"+id+"-section").hidden=!report[kind].length;
-  metricRows("partner-"+id+"-list",report[kind].map(link=>({name:link.name,total:link.total,unit:"ouvertures",details:link.reason?[reasons[link.reason]]:[],entity:link.id?{type:"tracked",id:link.id}:null})),"Aucune ouverture dans cette catégorie.");
- }
- $("partner-unattributed").hidden=!(report.totals.withoutPartner||report.totals.unidentified);
-}
-async function loadPartnerRanking(){
- const rows=latestTrackedRows;if(partnerReportRows===rows)return;partnerReportRows=rows;partnerUnavailable=false;
- const note=$("partner-stat-note");
- $("partner-attribution-summary").hidden=true;$("partner-unattributed").hidden=true;
- if(!rows.length){partnerPending=false;renderPartnerReport(StudioPartnerReport.attribute([],[],[]));return}
- partnerPending=true;analyticRows.set("partner-stat-list",[]);const loading=document.createElement("p");loading.className="empty";loading.textContent="Chargement des associations partenaires…";$("partner-stat-list").replaceChildren(loading);note.textContent="Vérification des associations explicites des liens suivis…";
- try{
-  const [links,partners]=await Promise.all([reportApi("/api/tracked-links"),reportApi("/api/affiliate-partners")]);
-  if(rows!==latestTrackedRows)return;if(!$("statistics").classList.contains("active")){partnerReportRows=null;partnerPending=false;return}
-  const report=StudioPartnerReport.attribute(rows,links.items,partners.items);
-  partnerPending=false;renderPartnerReport(report);
- }catch{if(rows!==latestTrackedRows)return;partnerPending=false;partnerUnavailable=true;$("partner-attribution-summary").hidden=true;$("partner-unattributed").hidden=true;note.textContent="Associations partenaires indisponibles. Les ouvertures des liens restent visibles ci-dessus ; aucune attribution ne peut être vérifiée actuellement.";analyticRows.set("partner-stat-list",[]);const error=document.createElement("p");error.className="empty";error.textContent="Classement temporairement indisponible. Actualisez les statistiques pour réessayer.";$("partner-stat-list").replaceChildren(error)}
-}
-
-function syncAnalysis(){
- const statistics=$("statistics").classList.contains("active"),scope=analysisScope();
- $("analysis-empty").hidden=sourceRows.some(row=>row[1]>0)||[...analyticRows].filter(([id])=>!id.startsWith("partner-")&&!id.startsWith("daily-")).some(([,rows])=>rows.some(row=>row.total>0||Object.values(row.metrics||{}).some(value=>value>0)));
- $("analysis-history").hidden=false;
- (statistics?$("statistics-chart"):$("dashboard-chart")).append($("traffic-chart"));
- if(!statistics)$("public-daily-chart").replaceChildren();
- if(analysisDays.public){
-  const series=statisticsSeries(scope),days=scope==="shared"?analysisDays.sharedSplit:analysisDays[scope];
-  chart(statistics?(days||analysisDays.public):analysisDays.public,statistics?series.map(row=>row.label):undefined);
-  if(statistics){StudioCharts.timeSeries($("public-daily-chart"),null,analysisDays.public,statisticsSeries("public"),{mode:"bars",active:()=>$("statistics").classList.contains("active"),onSelectDay:selectDailyDay,selectedDay:dailyDay});drawDailyDetail();loadPartnerRanking()}
- }
-
-}
-function filterAnalysis(){
- for(const [id,collection] of analyticCollections){if(!["campaign-details","campaign-inactive-list"].includes(id)&&!(id.startsWith("partner-")&&(partnerPending||partnerUnavailable))){const options=collectionOptions(),rows=analyticRows.get(id)||[];options.pageSize=5;collection.setRows(options.preview?rows.filter(row=>row.total>0):rows,options)}}
- drawCampaignRanking();drawSources();syncAnalysis();
-}
-$("analysis-controls").onsubmit=event=>event.preventDefault();
-$("analysis-reset").onclick=()=>{$("analysis-search").value="";filterAnalysis();$("analysis-search").focus()};
-function jumpToStatistics(id){
- const target=$(id);if(!target)return;
- if(target.tagName==="DETAILS")target.open=true;
- const heading=target.matches("h2,h3")?target:target.querySelector("summary,h2,h3,h4");
- target.scrollIntoView({block:"start"});
- if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
-}
-$("statistics").addEventListener("click",event=>{
- const jump=event.target.closest("[data-statistics-jump]");if(jump)jumpToStatistics(jump.dataset.statisticsJump);
- const metric=event.target.closest("[data-metric-scope]");if(!metric)return;
- const scope=metric.dataset.metricScope;$("analysis-scope").value=scope;
- if(["public","tracked","campaigns"].includes(scope)){$("daily-category").value=scope;$("daily-category").dispatchEvent(new Event("change"))}
- if(scope==="public"||scope==="tracked"){$("top-link-type").value=scope;showTopLinkType()}
- syncAnalysis();jumpToStatistics(metric.dataset.metricTarget||"analysis-history");
-});
-$("analysis-search").oninput=filterAnalysis;$("analysis-sort").onchange=filterAnalysis;
-$("analysis-scope").onchange=()=>{const scope=analysisScope();if(scope!=="copies"){$("daily-category").value=["public","tracked","campaigns"].includes(scope)?scope:"all";$("daily-category").dispatchEvent(new Event("change"))}syncAnalysis()};
-$("campaign-metric").onchange=()=>{drawCampaignRanking();syncAnalysis()};
-function focusStatisticsSection(id){
- if(id==="statistics-public"||id==="statistics-tracked"){
-  $("top-link-type").value=id==="statistics-public"?"public":"tracked";showTopLinkType();
- }
- const section=$(id);section.scrollIntoView({block:"start"});section.querySelector("h2,h3").focus({preventScroll:true});
-}
-function showTopLinkType(){
- const type=$("top-link-type").value;
- $("statistics-public").hidden=type!=="public";$("statistics-tracked").hidden=type!=="tracked";
-}
-$("top-link-type").onchange=showTopLinkType;
-$("statistics").addEventListener("click",async event=>{
- const button=event.target.closest('[data-statistics-entity]');if(!button)return;
- const {statisticsEntity:type,entityId:id}=button.dataset,origin=button.closest("[id]")?.id;button.disabled=true;
- try{
-  if(type==="tracked"||type==="partner")await window.LinksTracking.openEntity(type,id);
-  else if(type==="button"){const lists=await Promise.all([api("/api/buttons"),api("/api/buttons?archived=1")]),item=lists.flatMap(list=>list.items).find(item=>item.id===id);if(!item)throw Error("Cette fiche historique n’est plus disponible.");openButton(item)}
-  else{const item=statisticsEntities.get(id);if(!item)throw Error("Cette fiche historique n’est plus disponible.");openBlock(item)}
-  const dialog=document.querySelector('dialog[open]');if(dialog)dialog.addEventListener("close",async()=>{await loadStats();const replacement=[...(document.getElementById(origin)||$("statistics")).querySelectorAll('[data-statistics-entity]')].find(node=>node.dataset.statisticsEntity===type&&node.dataset.entityId===id);(replacement||$("statistics-tracked-title")).focus({preventScroll:true})},{once:true});
- }catch(error){say(error.message,true)}finally{button.disabled=false}
-});
 document.addEventListener("click",event=>{const button=event.target.closest("[data-open-statistics]");if(button){
  activate("statistics");LinksStatistics.open(button.dataset.openStatistics,button.dataset.analysisQuery||"");
 }});
-let chartRenderedWidth=0;
-function chart(days,labels=["Visites","Clics publics"]){const statistics=$("statistics").classList.contains("active"),kind=statistics?"studio:"+analysisScope():"dashboard";$("chart-detail").hidden=statistics;if(state.chart===days&&state.chartKind===kind&&state.chartLabels?.join("|")===labels.join("|")&&chartRenderedWidth===$("chart").clientWidth&&$("chart").children.length)return;state.chart=days;state.chartKind=kind;state.chartLabels=labels;chartRenderedWidth=$("chart").clientWidth;if(statistics)StudioCharts.timeSeries($("chart"),$("chart-detail"),days,statisticsSeries(analysisScope()),{active:()=>$("statistics").classList.contains("active"),onSelectDay:selectDailyDay,selectedDay:dailyDay,navigation:false});else StudioCharts.timeline($("chart"),$("chart-detail"),days,labels)}
-
-let statsRequest=0;
-async function loadStats(force=false){if(force===true)reportCache.clear();const request=++statsRequest;let range;
- try{range=dates();$("stats-range-error").textContent=""}catch(error){$("stats-range-error").textContent=error.message;$("analysis-grid").setAttribute("aria-busy","false");$("stats-loading").hidden=true;$("stats-retry").hidden=true;return}
- try{
- $("analysis-grid").setAttribute("aria-busy","true");$("stats-loading").hidden=false;$("stats-retry").hidden=true;
- const [data,metadata]=await Promise.all([reportApi("/api/stats?"+new URLSearchParams(range)),reportApi("/api/tracking-sources").catch(()=>null)]),stories=data.stories||[],tracked=data.tracked||[],previous=$("source").value,previousLabel=$("source").selectedOptions[0]?.textContent;
- if(request!==statsRequest)return;
- const sameMetadata=sourceMetadata===(metadata?.items||null);sourceMetadata=metadata?.items||null;
- if(renderedData===data&&renderedSource===$("source").value&&sameMetadata){syncAnalysis();return}
- const trackedNames=new Map([...Object.entries(data.source_names||{}),...tracked.map(x=>[x.source,x.source_name])]);
- const sourceName=key=>trackedNames.get(key)||(Object.hasOwn(names,key)?names[key]:key===previous&&previousLabel?previousLabel:"Source inconnue");
- const sharedNames=new Map([...tracked,...stories].filter(x=>x.source_name).map(x=>[x.source,x.source_name]));
- const sources=[...new Set([...(previous?[previous]:[]),...data.rows.map(x=>x.source),...stories.map(x=>x.source),...tracked.map(x=>x.source),...(data.promo_code_copies||[]).map(x=>x.source),...(data.campaign_metrics||[]).map(x=>x.source)])].sort();
- $("source").replaceChildren(new Option("Toutes les sources",""),...sources.map(x=>new Option(sourceName(x),x)));if(sources.includes(previous))$("source").value=previous;
- const sourceLabel=$("source").selectedOptions[0]?.textContent||"Toutes les sources",periodLabel="du "+range.start.split("-").reverse().join("/")+" au "+range.end.split("-").reverse().join("/");
- $("source").title=sourceLabel;$("statistics-filter-context").textContent="Période "+periodLabel+" · "+sourceLabel;
- $("analysis-empty").textContent="Aucune activité mesurée "+periodLabel+(previous?" pour la source « "+sourceLabel+" »":"")+". Les sections restent accessibles ci-dessous.";
-
- const source=$("source").value,rows=data.rows.filter(x=>!source||x.source===source),storyRows=stories.filter(x=>!source||x.source===source),trackedRows=tracked.filter(x=>!source||x.source===source),days=new Map(),bySource=new Map(),byLink=new Map(),linkSources=new Map(),labels=new Map(),byStory=new Map();
- const sharedDays=new Map(),copyDays=new Map(),campaignDays=new Map(),trackedDays=new Map();
- const addDay=(map,day,total,index=1)=>{const pair=map.get(day)||[0,0];pair[index]+=total;map.set(day,pair)};
- for(let d=new Date(range.start+"T12:00Z");d<=new Date(range.end+"T12:00Z");d.setUTCDate(d.getUTCDate()+1))days.set(d.toISOString().slice(0,10),[0,0]);
- let views=0,clicks=0,storyClicks=0;
- for(const row of rows){labels.set(row.link,row.label||row.link);const pair=days.get(row.day);if(!pair)continue;if(row.kind==="view"){views+=row.total;pair[0]+=row.total;bySource.set(row.source,(bySource.get(row.source)||0)+row.total)}else if(row.kind==="click"){clicks+=row.total;pair[1]+=row.total;byLink.set(row.link,(byLink.get(row.link)||0)+row.total);const sources=linkSources.get(row.link)||new Map();sources.set(row.source,(sources.get(row.source)||0)+row.total);linkSources.set(row.link,sources)}}
- for(const row of trackedRows){addDay(trackedDays,row.day,row.total);addDay(sharedDays,row.day,row.total);storyClicks+=row.total;const key="tracked:"+row.link_id,item=byStory.get(key)||{label:row.label,total:0,sources:new Map()};item.total+=row.total;item.sources.set(row.source,(item.sources.get(row.source)||0)+row.total);byStory.set(key,item);bySource.set(row.source,(bySource.get(row.source)||0)+row.total)}
- for(const row of storyRows){addDay(sharedDays,row.day,row.total);addDay(campaignDays,row.day,row.total);storyClicks+=row.total;const item=byStory.get(row.promotion_id)||{label:row.label,total:0,sources:new Map()};item.total+=row.total;item.sources.set(row.source,(item.sources.get(row.source)||0)+row.total);byStory.set(row.promotion_id,item);bySource.set(row.source,(bySource.get(row.source)||0)+row.total)}
- $("views").textContent=fmt.format(views);$("clicks").textContent=fmt.format(clicks);$("ratio").textContent=views?(clicks*100/views).toLocaleString("fr-FR",{maximumFractionDigits:1})+" %":"—";
- $("story-clicks").textContent=fmt.format(storyClicks);$("story-promos").textContent=fmt.format(byStory.size);
- // Presentation of existing report series: the combined dashboard total stays unchanged.
- for(const [id,value] of [["statistics-views",$("views").textContent],["statistics-clicks",$("clicks").textContent],["statistics-ratio",$("ratio").textContent]])$(id).textContent=value;
- $("statistics-tracked-openings").textContent=fmt.format(trackedRows.reduce((total,row)=>total+row.total,0));
- $("statistics-campaign-openings").textContent=fmt.format(storyRows.reduce((total,row)=>total+row.total,0));
- $("story-total").textContent=$("statistics-campaign-openings").textContent;
- const sharedMetrics=entries=>entries.map(([key,item])=>{
-   const sourceBreakdown=[...item.sources].sort((a,b)=>b[1]-a[1]).map(([key,total])=>({key,label:sharedNames.get(key)||sourceName(key),total}));
-   return {name:item.label,total:item.total,unit:"ouvertures",entity:key.startsWith("tracked:")?{type:"tracked",id:key.slice(8)}:statisticsEntities.has(key)?{type:"content",id:key}:null,sourceBreakdown,details:sourceBreakdown.map(({label,total})=>label+" : "+fmt.format(total))};
- });
- metricRows("tracked-stat-list",sharedMetrics([...byStory].filter(([key])=>key.startsWith("tracked:"))),"Aucun lien suivi ouvert sur cette période.");
- metricRows("story-list",sharedMetrics([...byStory].filter(([key])=>!key.startsWith("tracked:"))),"Aucune campagne partagée ouverte sur cette période.");
- const campaignStats=new Map(),copyStats=new Map();
- const getCampaign=id=>campaignStats.get(id)||{clicks:0,impressions:0,shared:0,copies:0};
- for(const row of (data.campaign_metrics||[]).filter(x=>!source||x.source===source)){const value=getCampaign(row.id);value.name=row.name||value.name;value[row.kind==="click"?"clicks":"impressions"]+=row.total;campaignStats.set(row.id,value)}
- for(const row of storyRows){const value=getCampaign(row.promotion_id);value.name=row.label;value.shared+=row.total;campaignStats.set(row.promotion_id,value)}
- let copyTotal=0;
- for(const row of (data.promo_code_copies||[]).filter(x=>!source||x.source===source)){copyTotal+=row.total;addDay(copyDays,row.day,row.total);const metric=getCampaign(row.id);metric.name=row.name;metric.copies+=row.total;campaignStats.set(row.id,metric);const key=JSON.stringify([row.id,row.code]);const value=copyStats.get(key)||{id:row.id,name:row.name,code:row.code,total:0};value.total+=row.total;copyStats.set(key,value)}
- $("promo-copies").textContent=fmt.format(copyTotal);$("promo-copy-total").textContent=fmt.format(copyTotal);$("statistics-copies").textContent=$("promo-copies").textContent;
- metricRows("promo-copy-list",[...copyStats.values()].sort((a,b)=>b.total-a.total).map(value=>{const impressions=campaignStats.get(value.id)?.impressions||0;return {name:value.name+" · "+value.code,total:value.total,unit:"copies",details:[...(impressions?["Taux de copie : "+(value.total*100/impressions).toLocaleString("fr-FR",{maximumFractionDigits:1})+" %"]:[])]}}),"Aucun code copié sur cette période.");
- await loadCampaigns(campaignStats,request);if(request!==statsRequest)return;
- const campaignIds=new Set(campaignRows.map(row=>row.id));for(const row of data.campaign_metrics||[])if(row.kind==="click"&&campaignIds.has(row.id)&&(!source||row.source===source))addDay(campaignDays,row.day,row.total,0);
- analysisDays.all=[...days].map(([day,value])=>[day,...value,trackedDays.get(day)?.[1]||0,campaignDays.get(day)?.[1]||0]);analysisDays.public=[...days].map(([day,value])=>[day,...value]);for(const [scope,map] of [["shared",sharedDays],["copies",copyDays],["campaigns",campaignDays],["tracked",trackedDays]])analysisDays[scope]=[...days.keys()].map(day=>[day,...(map.get(day)||[0,0])]);analysisDays.sharedSplit=[...days.keys()].map(day=>[day,trackedDays.get(day)?.[1]||0,campaignDays.get(day)?.[1]||0]);const sorted=map=>[...map].sort((a,b)=>b[1]-a[1]);metricRows("top-links",sorted(byLink).map(([key,value])=>{
-   const sourceBreakdown=[...linkSources.get(key)].sort((a,b)=>b[1]-a[1]).map(([source,total])=>({key:source,label:sourceName(source),total}));
-   return {name:labels.get(key)||key,total:value,unit:"clics publics",entity:key.startsWith("block:")&&statisticsEntities.has(key.slice(6))?{type:"content",id:key.slice(6)}:null,sourceBreakdown,details:sourceBreakdown.map(({label,total})=>label+" : "+fmt.format(total))};
-  }),"Aucun clic public sur cette période.");
- sourceRows=sorted(bySource).map(([key,value])=>[sourceName(key),value,key]);latestTrackedRows=trackedRows;
- if(dailyReportData!==data){dailyIndex=StudioDailyReport.index(data);dailyReportData=data}dailySourceName=sourceName;dailyRange=range;dailyDay=dailyDay>=range.start&&dailyDay<=range.end?dailyDay:range.end;
- document.querySelectorAll(".statistics-kpis strong").forEach(node=>node.classList.toggle("is-long-number",node.textContent.length>8));
- drawSources();syncAnalysis();renderedData=data;renderedSource=source;
-
- }catch(error){if(request!==statsRequest)return;$("stats-retry").hidden=false;$("stats-range-error").textContent="Actualisation impossible. Les derniers résultats affichés correspondent au filtre précédent.";say(error.message,true)}finally{if(request===statsRequest){$("analysis-grid").setAttribute("aria-busy","false");$("stats-loading").hidden=true}}}
-$("stats-retry").onclick=()=>loadStats(true);
-$("filters").onsubmit=event=>event.preventDefault();
-$("period").addEventListener("change",()=>{const custom=$("period").value==="custom";document.querySelectorAll("[data-custom-period]").forEach(node=>node.hidden=!custom);if(custom&&!$("stats-start").value){$("period").value="14";const range=dates();$("stats-start").value=range.start;$("stats-end").value=range.end;$("period").value="custom"}loadStats()});
-$("stats-start").onchange=loadStats;$("stats-end").onchange=loadStats;$("source").addEventListener("change",loadStats);new ResizeObserver(()=>{const width=$("chart").clientWidth;if(width>0&&width!==chartRenderedWidth&&state.chart.length)chart(state.chart,state.chartLabels)}).observe($("chart"));
-
 function canStory(item){try{const url=new URL(item.url);return ["http:","https:"].includes(url.protocol)&&!url.username&&!url.password&&url.hostname!==new URL(publicSiteUrl||location.origin).hostname}catch{return false}}
 function storyButton(item){if(item.type==="classic")return "";const disabled=!canStory(item),title=disabled?"URL requise":"Copier le lien tracké pour la plateforme choisie";return `<div class="share-picker"><select aria-label="Plateforme de partage pour ${esc(item.internal_name)}" ${disabled?"disabled":""}>${window.LinksTracking?.campaignOptions()||'<option value="instagram">Instagram Story</option><option value="youtube">YouTube Post</option><option value="facebook">Facebook</option><option value="tiktok">TikTok</option><option value="">Autre / sans source</option>'}</select><button data-action="copy-story" class="story-link-button" title="${title}" aria-label="${title}" ${disabled?"disabled":""}>🔗</button></div>`;}
 async function copyStory(action,id){if(action.disabled)return;action.disabled=true;try{const platform=action.closest(".share-picker")?.querySelector("select")?.value||"";const {url:link}=await api(`/api/content/${id}/story-link`,{method:"POST",body:JSON.stringify({source:platform})});let copied=false;try{await navigator.clipboard.writeText(link);copied=true}catch{let input=action.parentNode.querySelector(".story-copy");if(!input){input=document.createElement("input");input.className="story-copy";input.readOnly=true;input.setAttribute("aria-label","Lien partagé tracké");action.parentNode.append(input)}input.value=link;input.focus();input.select();try{copied=document.execCommand("copy")}catch{}if(copied)input.remove()}say(copied?"Lien partagé copié"+(platform?" · "+(action.closest(".share-picker")?.querySelector("select")?.selectedOptions[0]?.textContent||platform):""):"Lien sélectionné : copiez-le avec le menu de votre appareil.")}catch(error){say(error.message,true)}finally{action.disabled=false}}
@@ -474,7 +176,7 @@ const periodText=value=>value?new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium
 async function checkPromotion(){
  clearTimeout(promotionTimer);promotionTimer=setTimeout(async()=>{const node=$("promo-availability");let data;try{data=formBlock()}catch(error){node.hidden=false;node.textContent=error.message;return}if(!["promo","featured"].includes(data.type)||!data.active||data.draft){node.hidden=true;lastPromotionCheck={allowed:true};return}try{const payload={...data,internal_name:data.internal_name||"Nouvelle promotion",title:data.title||"Promotion",url:data.url||"https://example.invalid"};lastPromotionCheck=await api("/api/promotions/check",{method:"POST",body:JSON.stringify(payload)});node.hidden=false;node.className="wide availability "+(lastPromotionCheck.maximum>3?"warning":"success");node.textContent=`Programmation autorisée — jusqu’à ${lastPromotionCheck.maximum} campagnes éligibles, 3 affichées maximum`;if(lastPromotionCheck.overlaps.length){const first=lastPromotionCheck.overlaps[0];node.innerHTML+=`<small>Une promotion est déjà prévue : ${esc(first.internal_name)}, de ${esc(periodText(first.start_at))} à ${esc(periodText(first.end_at))}.</small>`}}catch(error){node.hidden=false;node.className="wide availability error";node.textContent=error.message;lastPromotionCheck={allowed:false}}},180)
 }
-async function saveBlock(data){if(blockUpload.pending())throw Error("Attendre la fin de l’import.");const id=data.id;delete data.id;await api(id?"/api/content/"+id:"/api/content",{method:id?"PUT":"POST",body:JSON.stringify(data)});blockDialog.close();await loadContent();await loadStats();say("Bloc enregistré.")}
+async function saveBlock(data){if(blockUpload.pending())throw Error("Attendre la fin de l’import.");const id=data.id;delete data.id;await api(id?"/api/content/"+id:"/api/content",{method:id?"PUT":"POST",body:JSON.stringify(data)});blockDialog.close();await loadContent();await window.LinksStatistics?.load();say("Bloc enregistré.")}
 function showConflict(data,check){pendingConflict={data,check};const segment=check.segments[0];$("conflict-period").textContent=segment?`Du ${periodText(segment.start_at)} au ${periodText(segment.end_at)}, ${segment.count} promotions seraient actives simultanément.`:"La période contient un chevauchement.";const items=check.overlaps;$("conflict-items").innerHTML=items.map(item=>`<article><strong>${esc(item.internal_name)}</strong><small>${esc(item.status)} · ${esc(periodText(item.start_at))} → ${esc(periodText(item.end_at))}${item.active_days!==null?` · active depuis ${item.active_days} jour(s)`:""}</small></article>`).join("");$("replacement-promo").replaceChildren(...items.map(item=>new Option(item.internal_name+(item.active_days!==null?` — ${item.active_days} j`:""),item.id)));$("conflict-dialog").showModal()}
 
 let blockPreviewTimer,blockPreviewData;
@@ -533,7 +235,6 @@ async function loadSettings(){profileUploads.forEach(g=>g.invalidate());settings
  $("admin-owner").textContent=(state.settings.name||"Links")+" · Administration";
 
  document.querySelectorAll(".public-link").forEach(a=>{a.hidden=!publicSiteUrl;a.href=publicSiteUrl||"#"});$("admin-timezone").textContent=adminTimezone;
- for(const r of state.settings.source_rules||[])names[r.key]=r.label;
  const select=$("share-source");select.querySelectorAll("[data-instance-source]").forEach(x=>x.remove());for(const r of state.settings.source_rules||[]){const o=new Option(r.label,r.aliases[0]||r.key);o.dataset.instanceSource="1";select.append(o)}shareUrl();
  $("access-form").elements.mode.value=state.settings.auth_mode;accessFields();$("logout").hidden=state.settings.auth_mode!=="local";
 }catch(error){say(error.message,true)}finally{if(--settingsLoading===0)fields.forEach(x=>x.disabled=false)}}
@@ -565,7 +266,7 @@ $('restore-backup').addEventListener('change',async event=>{
   const descriptionsSummary=summary.descriptions?` Descriptions : ${summary.descriptions.added} élément(s) ajouté(s), ${summary.descriptions.retained} conservé(s), ${summary.descriptions.recovered} copie(s) restaurée(s) pour préserver les modifications concurrentes.`:'';
   if(!await StudioDialog.confirm(`Restaurer ${parsed.tables.content_blocks.length} blocs et ${parsed.tables.top_buttons.length} boutons ? ${summary.retained_content} contenu(s) absent(s) du fichier conservé(s), ${summary.published_redirects} redirection(s) protégée(s), ${summary.counter_total} action(s) historiques après restauration.${descriptionsSummary} Les réglages et contenus sauvegardés seront restaurés. Les identifiants, historiques et destinations déjà publiées seront conservés, sans additionner les compteurs communs. Une copie de sécurité locale sera créée avant restauration.`))return;
   input.disabled=true;$('download-backup').disabled=true;$('backup-status').textContent='Vérification et restauration…';
-  await api('/api/restore',{method:'POST',body:content});if(state.settings.auth_mode==='local'){location.href='/login';return}await loadSettings();await loadStats();state.content=[];state.buttons=[];state.archives=[];$('backup-status').textContent='Sauvegarde restaurée. Tes données sont disponibles.';
+  await api('/api/restore',{method:'POST',body:content});if(state.settings.auth_mode==='local'){location.href='/login';return}await loadSettings();await window.LinksStatistics?.load();state.content=[];state.buttons=[];state.archives=[];$('backup-status').textContent='Sauvegarde restaurée. Tes données sont disponibles.';
  }catch(error){$('backup-status').textContent='Restauration non effectuée : '+error.message;}finally{input.disabled=false;$('download-backup').disabled=false;input.value='';}
 });
 
@@ -605,21 +306,9 @@ const iconPaths={
 };
 document.querySelectorAll(".tabs [data-tab]").forEach(button=>{const view=$(button.dataset.tab),head=view?.querySelector(":scope>.section-head,:scope>.page-heading");if(!head||!head.querySelector("h1"))return;const block=head.matches(".page-heading")?head:head.firstElementChild,text=document.createElement("div"),tile=document.createElement("span");text.append(...block.childNodes);tile.className="view-heading-icon";tile.dataset.icon=button.querySelector("[data-icon]").dataset.icon;tile.setAttribute("aria-hidden","true");block.classList.add("view-title-block");block.append(tile,text)});
 document.querySelectorAll("[data-icon]").forEach(node=>{node.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[node.dataset.icon]||""}</svg>`});
-async function loadCampaigns(metrics=new Map(),request=0){try{
- const [current,archived]=await Promise.all([reportApi("/api/content"),reportApi("/api/content?archived=1")]);const campaigns=current.items;if(request&&request!==statsRequest)return;
- statisticsEntities=new Map([...campaigns,...archived.items].map(item=>[item.id,item]));
- const allCampaigns=new Map([...campaigns,...archived.items].filter(x=>x.type!=="classic").map(x=>[x.id,x]));
- const classicIds=new Set([...campaigns,...archived.items].filter(x=>x.type==="classic").map(x=>x.id));
- for(const [id,value] of metrics){if(!classicIds.has(id)&&!allCampaigns.has(id))allCampaigns.set(id,{id,internal_name:value.name||id,status:"Historique"})}
- campaignRows=[...allCampaigns.values()].map(item=>{const value=metrics.get(item.id)||{};return {id:item.id,name:item.internal_name,entity:statisticsEntities.has(item.id)?{type:"content",id:item.id}:null,metrics:{clicks:value.clicks||0,shared:value.shared||0,impressions:value.impressions||0,copies:value.copies||0},details:[item.status,"Impressions : "+fmt.format(value.impressions||0),"Clics publics : "+fmt.format(value.clicks||0),"Ouvertures partagées : "+fmt.format(value.shared||0),"Copies : "+fmt.format(value.copies||0),"CTR page : "+(value.impressions?(value.clicks*100/value.impressions).toLocaleString("fr-FR",{maximumFractionDigits:1})+" %":"—")]}});
- drawCampaignRanking();
- const items=campaigns.filter(item=>item.type!=="classic"&&item.status==="Actif").map(item=>{const value=metrics.get(item.id)||{clicks:0,shared:0,impressions:0,copies:0};return {...item,...value,pageClicks:value.clicks,sharedClicks:value.shared,totalClicks:value.clicks+value.shared,ctr:value.impressions?Math.round(value.clicks*1000/value.impressions)/10:null}});
- $("active-campaigns").innerHTML=items.length?items.map(item=>`<article class="campaign-card">${campaignVisual(item)?`<img src="${esc(LinksTheme.asset(campaignVisual(item)))}" alt="" loading="lazy">`:'<span class="type-mark" aria-hidden="true">↗</span>'}<div><strong>${esc(item.internal_name)}</strong><small>${esc(periodText(item.start_at||item.created_at))} → ${esc(periodText(item.end_at))}</small><span class="status state-${esc(item.selection_state)}">${esc(campaignLabel(item))}</span><div class="campaign-metrics"><span><small>Clics publics</small><b>${fmt.format(item.pageClicks||0)}</b></span><span><small>Ouvertures partagées</small><b>${fmt.format(item.sharedClicks||0)}</b></span></div><button type="button" data-open-statistics="campaigns" data-analysis-query="${esc(item.internal_name)}">Statistiques</button></div><button type="button" data-edit-campaign="${esc(item.id)}" aria-label="Modifier ${esc(item.internal_name)}">Modifier</button></article>`).join(""):'<p class="empty">Aucune campagne en cours.</p>';
- }catch(error){$("active-campaigns").textContent=error.message}}
 
 document.addEventListener("click",event=>{
  const quick=event.target.closest("[data-quick-create]");if(quick){if(quick.dataset.quickCreate==="tracked")window.LinksTracking.createEntity();else openBlock({},"promo")}
- const edit=event.target.closest("[data-edit-campaign]");if(edit){const item=statisticsEntities.get(edit.dataset.editCampaign);if(item)openBlock(item)}
  const jump=event.target.closest("[data-management-jump]");if(jump){const target=$(jump.dataset.managementJump);if(target){target.scrollIntoView({block:"start"});const heading=target.matches("h2,h3")?target:target.querySelector("h2,h3");if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}}}
  const destination=event.target.closest("[data-open-view]")?.dataset.openView||(event.target.closest("[data-open-content]")?"campaigns":null);
  if(destination){activate(destination);const heading=$(destination).querySelector("h1,h2");heading?.setAttribute("tabindex","-1");heading?.focus()}

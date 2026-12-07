@@ -1,4 +1,3 @@
-const mountLegacyStatistics=require('./legacy-statistics-fixture.cjs');
 // Full Story journey through the back-office, at desktop and mobile widths.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -56,36 +55,30 @@ const { join, resolve } = require('node:path');
     const token = new URL(legacy.url).pathname.split('/').at(-1);
     execFileSync(process.env.PYTHON_PATH||'python3', ['-c', "import sqlite3,sys;from datetime import datetime,timedelta;from zoneinfo import ZoneInfo;db=sqlite3.connect(sys.argv[1]);day=(datetime.now(ZoneInfo('Europe/Paris'))-timedelta(days=20)).date().isoformat();db.execute('INSERT INTO counts VALUES(?,?,?,?,1)',(day,'instagram-story','story','story:'+sys.argv[2]+':09'));db.commit()", database, token]);
     execFileSync(process.env.PYTHON_PATH||'python3', ['-c', "import sqlite3,sys;from datetime import datetime;from zoneinfo import ZoneInfo;db=sqlite3.connect(sys.argv[1]);day=datetime.now(ZoneInfo('Europe/Paris')).date().isoformat();db.executemany('INSERT INTO counts VALUES(?,?,?,?,?)',[(day,'youtube','view','',2),(day,'youtube','click','Amazon',1)]);db.commit()", database]);
-    const openReports = async () => {
-      await page.goto(admin);
-      await page.locator('.sw-overview').waitFor();
-      await page.locator('#sw-tab-campaigns').click();
-      await mountLegacyStatistics(page);
-      await page.locator('#chart svg').waitFor();
+    const report = (days = 14, source = '') => {
+      const format = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
+      const end = format.format(new Date()), start = new Date(end + 'T12:00:00Z');
+      start.setUTCDate(start.getUTCDate() - days + 1);
+      return api(`/api/stats?start=${start.toISOString().slice(0, 10)}&end=${end}&source=${encodeURIComponent(source)}`, undefined, 'GET');
     };
+    const total = rows => rows.reduce((sum, row) => sum + row.total, 0);
     const stats = async expected => {
-      await openReports();
-      await page.waitForFunction(n => document.getElementById('story-clicks').textContent === String(n), expected);
-      assert.equal(await page.locator('#views').textContent(), '2');
-      assert.equal(await page.locator('#clicks').textContent(), '1');
-      assert.equal(await page.locator('#ratio').textContent(), '50 %');
-      assert.equal(await page.locator('#story-promos').textContent(), '1');
-      assert((await page.locator('#story-list').textContent()).includes(promo.internal_name));
+      const data = await report();
+      assert.equal(total(data.stories), expected);
+      assert.equal(total(data.rows.filter(row => row.kind === 'view')), 2);
+      assert.equal(total(data.rows.filter(row => row.kind === 'click')), 1);
+      assert.equal(new Set(data.stories.map(row => row.promotion_id)).size, 1);
+      assert(data.stories.some(row => row.label === promo.internal_name));
     };
     await stats(1);
-    await page.selectOption('#period', '30');
-    await page.waitForFunction(() => document.getElementById('story-clicks').textContent === '2');
-    await page.selectOption('#source', 'youtube');
-    await page.waitForFunction(() => document.getElementById('story-clicks').textContent === '0');
-    await page.selectOption('#source', publicationSource.startsWith('src_')?'tracked:'+publicationSource.slice(4):publicationSource);
-    await page.waitForFunction(() => document.getElementById('story-clicks').textContent === '1');
-    await page.selectOption('#source', 'instagram-story');
-    await page.waitForFunction(() => document.getElementById('story-clicks').textContent === '1');
+    assert.equal(total((await report(30)).stories), 2);
+    assert.equal(total((await report(30, 'youtube')).stories), 0);
+    assert.equal(total((await report(30, publicationSource.startsWith('src_') ? 'tracked:' + publicationSource.slice(4) : publicationSource)).stories), 1);
+    assert.equal(total((await report(30, 'instagram-story')).stories), 1);
     for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 1024 }]) {
       await page.setViewportSize(viewport);
-      const boxes = await page.locator('.statistics-kpis article').evaluateAll(nodes => nodes.map(n => ({ x: n.getBoundingClientRect().x, y: n.getBoundingClientRect().y })));
-      if (viewport.width > 760) assert(Math.abs(boxes[0].y - boxes[1].y) < 2);
-      else assert(boxes[2].y > boxes[0].y);
+      await page.goto(admin);
+      await page.locator('.sw-overview').waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Horizontal overflow');
     }
     promo.url = 'http://localhost:18082/new-offer?aff=117';
@@ -104,13 +97,12 @@ const { join, resolve } = require('node:path');
     const second = await api('/api/content', { ...promo, internal_name: 'Deuxième campagne', url: 'http://localhost:18082/second' });
     const secondLink = await api('/api/content/' + second.id + '/story-link', {});
     await page.goto(secondLink.url);
-    await openReports();
-    await page.waitForFunction(() => document.getElementById('story-clicks').textContent === '4');
-    assert.equal(await page.locator('#story-promos').textContent(), '2');
-    const labels = await page.locator('#story-list .engagement-copy strong').allTextContents();
-    assert.deepEqual(labels, ['Promotion renommée', 'Deuxième campagne']);
+    const final = await report();
+    assert.equal(total(final.stories), 4);
+    assert.equal(new Set(final.stories.map(row => row.promotion_id)).size, 2);
+    assert.deepEqual([...new Set(final.stories.map(row => row.label))].sort(), ['Deuxième campagne', 'Promotion renommée']);
     assert.equal(errors.length, 0, errors.join('\n'));
-    console.log('Story browser journey, clipboard, period/source filters, desktop/mobile, dynamic URL, archive and deletion: OK');
+    console.log('Story browser journey, clipboard, period/source filters, desktop/tablet, dynamic URL, archive and deletion: OK');
   } finally {
     if (browser) await browser.close();
     server.kill();
