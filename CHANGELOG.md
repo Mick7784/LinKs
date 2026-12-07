@@ -1,5 +1,11 @@
 # Changelog
 
+## V1.5.1
+
+### 🔧 Améliorations
+
+- refactor(admin): route colours and fonts through theme variables
+
 ## V1.5.0
 
 ### ✨ Nouveautés
