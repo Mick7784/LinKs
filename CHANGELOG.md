@@ -1,5 +1,11 @@
 # Changelog
 
+## V1.5.2
+
+### 🔧 Améliorations
+
+- refactor(admin): remove the hidden dashboard and legacy statistics screen
+
 ## V1.5.1
 
 ### 🔧 Améliorations
