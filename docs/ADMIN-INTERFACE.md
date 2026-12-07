@@ -98,3 +98,10 @@ Les boîtes natives `confirm`, `alert` et `prompt` sont interdites (un test Pyth
 `<dialog>` nommé et décrit, focus initial sur Annuler pour les actions destructives, Échap pour annuler,
 retour du focus à l’élément d’origine. Les tests navigateur y répondent avec `scripts/dialog-bridge.cjs`
 (`onDialog` / `onceDialog`) ; l’action suit la réponse, donc un test attend l’état final plutôt que le clic.
+
+## Variables de thème
+
+Les couleurs sont déclarées dans `:root` (`admin/style.css`), avec leur variante sombre. Les règles utilisent
+`var(--…)` sans repli : un test Python refuse une couleur écrite en dur ou une variable non définie.
+Polices : `--font-sans` et `--font-mono`. Les séries des graphiques utilisent `--series-visits` et
+`--series-clicks`.

@@ -295,5 +295,5 @@
 .studio-dialog-message{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;max-height:50vh;overflow:auto}
 .studio-dialog input{width:100%}
 .studio-dialog .dialog-actions{position:static;margin:6px -24px 0;border-radius:0 0 14px 14px}
-.studio-dialog button.primary.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.studio-dialog button.primary.danger{background:var(--danger);border-color:var(--danger);color:var(--on-primary)}
 .studio-dialog button.primary.danger:hover{filter:brightness(.92)}

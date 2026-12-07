@@ -95,6 +95,29 @@ class AdminInterfaceTests(unittest.TestCase):
                     offenders.append(f'{path.name}:{number}')
         self.assertEqual(offenders, [])
 
+    def test_admin_colours_and_variables_come_from_the_theme(self):
+        """Colours live in custom properties, and every var() used is defined somewhere."""
+        from pathlib import Path
+        admin = Path(__file__).resolve().parent.parent / 'admin'
+        # The sign-in page and the public previews keep their own palettes.
+        sheets = {path.name: re.sub(r'/\*.*?\*/', '', path.read_text(encoding='utf-8'), flags=re.S)
+                  for path in admin.glob('*.css')
+                  if path.name not in {'access.css', 'page-editor-preview.css', 'promo-preview.css'}}
+        # Soft shadow tints used once, and the colours that imitate a YouTube description.
+        allowed = {'#050b1410', '#050b1420', '#0003', '#f2f2f2', '#0f0f0f', '#065fd4'}
+        literal = []
+        for name, css in sheets.items():
+            for prop, value in re.findall(r'(?<![\w-])([a-z-]+)\s*:\s*([^;{}]+)', css):
+                literal += [f'{name} {prop}: {colour}' for colour in re.findall(r'#[0-9a-fA-F]{3,8}\b', value)
+                            if not prop.startswith('--') and colour.lower() not in allowed]
+        self.assertEqual(literal, [])
+        scripts = ''.join(path.read_text(encoding='utf-8') for path in admin.glob('*.js'))
+        defined = set(re.findall(r'(--[\w-]+)\s*:', ''.join(sheets.values()) + scripts))
+        defined |= set(re.findall(r"""['"](--[\w-]+)""", scripts))
+        used = set(re.findall(r'var\(\s*(--[\w-]+)', ''.join(sheets.values())))
+        self.assertEqual(sorted(used - defined), [])
+
+
 class DescriptionTests(unittest.TestCase):
     for name in ('setUp','tearDown','server','request','template','draft','editable','edit_payload','tracking_state','link','reference','doc','store','proposal','compare'):
         locals()[name]=getattr(WorkflowTests,name)
